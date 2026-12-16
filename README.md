@@ -210,7 +210,7 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 - [x] 0.1: Digitraffic AIS vessels, alert zone, events
 - [x] 0.2: FMI marine weather (waves, wind, sea level), "boating conditions" state, sea level vs. pier
 - [x] 0.3: SYKE water temperature and cyanobacteria situation, Marine Hub dashboard card
-- [ ] 1.0: Marketplace release
+- [x] 1.0: First public release
 - [ ] Next: Sweden (SMHI, Sjöfartsverket), Estonia, Germany (BSH), Denmark, Poland
 
 ## Development
