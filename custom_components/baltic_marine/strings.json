@@ -1,0 +1,100 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a location",
+        "description": "Pick the spot to watch, e.g. your cottage pier or marina. Vessel data comes from Fintraffic Digitraffic (Finnish AIS network, covers most of the northern Baltic Sea).",
+        "data": {
+          "name": "Name",
+          "location": "Location",
+          "radius": "Search radius",
+          "alert_radius": "Alert radius"
+        },
+        "data_description": {
+          "radius": "Vessels within this distance are tracked.",
+          "alert_radius": "Events and the alert binary sensor trigger when a vessel comes this close."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach Digitraffic. Try again later.",
+      "alert_radius_too_large": "Alert radius must not exceed the search radius."
+    },
+    "abort": {
+      "already_configured": "This location is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Baltic Marine options",
+        "data": {
+          "radius": "Search radius",
+          "alert_radius": "Alert radius",
+          "scan_interval": "Update interval",
+          "max_age": "Ignore positions older than",
+          "min_speed": "Minimum speed for a moving vessel",
+          "ship_categories": "Only these ship types (empty = all)"
+        }
+      }
+    },
+    "error": {
+      "alert_radius_too_large": "Alert radius must not exceed the search radius."
+    }
+  },
+  "selector": {
+    "ship_categories": {
+      "options": {
+        "passenger": "Passenger",
+        "cargo": "Cargo",
+        "tanker": "Tanker",
+        "high_speed": "High-speed craft",
+        "tug": "Tug",
+        "fishing": "Fishing",
+        "sailing": "Sailing",
+        "pleasure": "Pleasure craft",
+        "pilot": "Pilot",
+        "search_and_rescue": "Search and rescue",
+        "authority": "Authority / military",
+        "special": "Special craft",
+        "other": "Other",
+        "unknown": "Unknown"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "vessel_in_alert_zone": {
+        "name": "Vessel in alert zone"
+      }
+    },
+    "sensor": {
+      "vessels_in_range": {
+        "name": "Vessels in range"
+      },
+      "moving_vessels": {
+        "name": "Moving vessels"
+      },
+      "nearest_vessel": {
+        "name": "Nearest vessel"
+      },
+      "nearest_vessel_distance": {
+        "name": "Nearest vessel distance"
+      },
+      "nearest_moving_vessel": {
+        "name": "Nearest moving vessel"
+      },
+      "next_passing_vessel": {
+        "name": "Next passing vessel"
+      },
+      "next_passing_time": {
+        "name": "Next pass time"
+      }
+    }
+  },
+  "exceptions": {
+    "update_failed": {
+      "message": "Error fetching vessel data: {error}"
+    }
+  }
+}

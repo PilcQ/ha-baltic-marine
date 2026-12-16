@@ -1,0 +1,13 @@
+{
+  "domain": "baltic_marine",
+  "name": "Baltic Marine",
+  "codeowners": ["@PilcQ"],
+  "config_flow": true,
+  "documentation": "https://github.com/PilcQ/ha-baltic-marine",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/PilcQ/ha-baltic-marine/issues",
+  "loggers": ["custom_components.baltic_marine"],
+  "requirements": [],
+  "version": "0.1.0"
+}

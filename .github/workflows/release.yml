@@ -1,0 +1,25 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Attach zip to release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set version in manifest
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          jq --arg v "$VERSION" '.version = $v' custom_components/baltic_marine/manifest.json > m.json
+          mv m.json custom_components/baltic_marine/manifest.json
+      - name: Zip integration
+        run: cd custom_components/baltic_marine && zip -r ../../baltic_marine.zip .
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: baltic_marine.zip

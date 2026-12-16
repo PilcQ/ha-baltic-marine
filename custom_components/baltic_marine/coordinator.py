@@ -1,0 +1,186 @@
+"""AIS data update coordinator."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+import logging
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_NAME
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .api import DigitrafficAisClient, DigitrafficConnectionError
+from .const import (
+    CONF_ALERT_RADIUS,
+    CONF_MAX_AGE,
+    CONF_MIN_SPEED,
+    CONF_RADIUS,
+    CONF_SCAN_INTERVAL,
+    CONF_SHIP_CATEGORIES,
+    DEFAULT_ALERT_RADIUS_KM,
+    DEFAULT_MAX_AGE_MIN,
+    DEFAULT_MIN_SPEED_KN,
+    DEFAULT_RADIUS_KM,
+    DEFAULT_SCAN_INTERVAL_S,
+    DOMAIN,
+    EVENT_VESSEL_ENTERED_ALERT_ZONE,
+    EVENT_VESSEL_LEFT_ALERT_ZONE,
+    METADATA_CONCURRENCY,
+    METADATA_MISS_TTL,
+    METADATA_TTL,
+)
+from .geo import bearing_deg, closest_point_of_approach, haversine_km
+from .models import Vessel, VesselMetadata
+
+_LOGGER = logging.getLogger(__name__)
+
+type BalticMarineConfigEntry = ConfigEntry[AisCoordinator]
+
+
+@dataclass(slots=True)
+class AisData:
+    """Snapshot of vessels around the location."""
+
+    vessels: list[Vessel] = field(default_factory=list)  # sorted by distance
+    alert_zone: list[Vessel] = field(default_factory=list)
+    updated: datetime | None = None
+
+    @property
+    def nearest(self) -> Vessel | None:
+        """Nearest vessel."""
+        return self.vessels[0] if self.vessels else None
+
+    def nearest_moving(self, min_speed: float) -> Vessel | None:
+        """Nearest vessel moving faster than min_speed knots."""
+        return next((v for v in self.vessels if (v.speed_kn or 0) >= min_speed), None)
+
+
+class AisCoordinator(DataUpdateCoordinator[AisData]):
+    """Polls Digitraffic for vessels within the configured radius."""
+
+    config_entry: BalticMarineConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: BalticMarineConfigEntry,
+        client: DigitrafficAisClient,
+    ) -> None:
+        """Initialise."""
+        opts = {**entry.data, **entry.options}
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} AIS {entry.title}",
+            update_interval=timedelta(
+                seconds=opts.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_S)
+            ),
+        )
+        self.client = client
+        self.location_name: str = opts.get(CONF_NAME, entry.title)
+        self.latitude: float = opts[CONF_LATITUDE]
+        self.longitude: float = opts[CONF_LONGITUDE]
+        self.radius_km: float = opts.get(CONF_RADIUS, DEFAULT_RADIUS_KM)
+        self.alert_radius_km: float = opts.get(CONF_ALERT_RADIUS, DEFAULT_ALERT_RADIUS_KM)
+        self.max_age = timedelta(minutes=opts.get(CONF_MAX_AGE, DEFAULT_MAX_AGE_MIN))
+        self.min_speed: float = opts.get(CONF_MIN_SPEED, DEFAULT_MIN_SPEED_KN)
+        self.categories: set[str] = set(opts.get(CONF_SHIP_CATEGORIES) or [])
+        self._metadata: dict[int, tuple[VesselMetadata | None, datetime]] = {}
+        self._in_alert_zone: set[int] = set()
+        self._first_refresh_done = False
+
+    async def _async_update_data(self) -> AisData:
+        try:
+            locations = await self.client.async_get_locations(
+                self.latitude, self.longitude, self.radius_km, self.max_age
+            )
+        except DigitrafficConnectionError as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="update_failed",
+                translation_placeholders={"error": str(err)},
+            ) from err
+
+        await self._refresh_metadata([loc.mmsi for loc in locations])
+
+        vessels: list[Vessel] = []
+        for loc in locations:
+            meta = self._metadata.get(loc.mmsi, (None, None))[0]
+            distance = haversine_km(self.latitude, self.longitude, loc.latitude, loc.longitude)
+            # API radius filter is coarse; enforce the exact radius here
+            if distance > self.radius_km:
+                continue
+            vessel = Vessel(
+                location=loc,
+                metadata=meta,
+                distance_km=distance,
+                bearing_deg=bearing_deg(self.latitude, self.longitude, loc.latitude, loc.longitude),
+            )
+            if self.categories and vessel.category.value not in self.categories:
+                continue
+            cpa = closest_point_of_approach(
+                self.latitude,
+                self.longitude,
+                loc.latitude,
+                loc.longitude,
+                loc.sog,
+                loc.cog,
+            )
+            if cpa is not None:
+                vessel.cpa_km, vessel.tcpa_min = cpa
+                vessel.approaching = vessel.tcpa_min > 0
+            vessels.append(vessel)
+
+        vessels.sort(key=lambda v: v.distance_km)
+        alert = [v for v in vessels if v.distance_km <= self.alert_radius_km]
+        self._fire_zone_events(alert, vessels)
+        return AisData(vessels=vessels, alert_zone=alert, updated=datetime.now(UTC))
+
+    async def _refresh_metadata(self, mmsis: list[int]) -> None:
+        """Fetch metadata for vessels whose cache entry is missing or expired."""
+        now = datetime.now(UTC)
+        stale = [
+            m
+            for m in mmsis
+            if m not in self._metadata
+            or now - self._metadata[m][1]
+            > (METADATA_TTL if self._metadata[m][0] else METADATA_MISS_TTL)
+        ]
+        if stale:
+            fetched = await self.client.async_get_vessels(stale, concurrency=METADATA_CONCURRENCY)
+            for mmsi, meta in fetched.items():
+                self._metadata[mmsi] = (meta, now)
+        # Forget vessels not seen for a day to bound memory use
+        cutoff = now - timedelta(days=1)
+        for mmsi in [m for m, (_, ts) in self._metadata.items() if ts < cutoff]:
+            self._metadata.pop(mmsi, None)
+
+    def _fire_zone_events(self, alert: list[Vessel], all_vessels: list[Vessel]) -> None:
+        """Fire events when vessels enter or leave the alert zone."""
+        current = {v.mmsi for v in alert}
+        if not self._first_refresh_done:
+            # Don't flood automations with "entered" events on startup
+            self._first_refresh_done = True
+            self._in_alert_zone = current
+            return
+        by_mmsi = {v.mmsi: v for v in all_vessels}
+        base = {
+            "config_entry_id": self.config_entry.entry_id,
+            "location": self.location_name,
+            "alert_radius_km": self.alert_radius_km,
+        }
+        for mmsi in current - self._in_alert_zone:
+            self.hass.bus.async_fire(
+                EVENT_VESSEL_ENTERED_ALERT_ZONE, {**base, **by_mmsi[mmsi].as_dict()}
+            )
+        for mmsi in self._in_alert_zone - current:
+            data = {**base, "mmsi": mmsi}
+            if mmsi in by_mmsi:
+                data.update(by_mmsi[mmsi].as_dict())
+            elif (meta := self._metadata.get(mmsi, (None, None))[0]) and meta.name:
+                data["name"] = meta.name.strip().title()
+            self.hass.bus.async_fire(EVENT_VESSEL_LEFT_ALERT_ZONE, data)
+        self._in_alert_zone = current
