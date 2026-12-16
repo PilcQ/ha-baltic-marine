@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from homeassistant.config_entries import ConfigEntry
 
 from .coordinator import AisCoordinator
+from .syke_coordinator import SykeCoordinator
 from .weather_coordinator import MarineWeatherCoordinator
 
 
@@ -16,6 +17,7 @@ class BalticMarineData:
 
     ais: AisCoordinator
     weather: MarineWeatherCoordinator
+    syke: SykeCoordinator
 
 
 type BalticMarineConfigEntry = ConfigEntry[BalticMarineData]

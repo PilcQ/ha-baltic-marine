@@ -44,7 +44,8 @@
           "wind_warning": "Wind: warning from",
           "gust_warning": "Gusts: warning from",
           "wave_windy": "Waves: windy from",
-          "wave_warning": "Waves: warning from"
+          "wave_warning": "Waves: warning from",
+          "algae_radius": "Cyanobacteria search radius"
         },
         "data_description": {
           "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference), in cm. Leave empty to skip pier sensors.",
@@ -157,6 +158,19 @@
       },
       "wind_direction": {
         "name": "Wind direction"
+      },
+      "algae_situation": {
+        "name": "Cyanobacteria",
+        "state": {
+          "none": "No algae",
+          "little": "Some algae",
+          "abundant": "Abundant",
+          "very_abundant": "Very abundant",
+          "no_observations": "No recent observations"
+        }
+      },
+      "surface_water_temperature": {
+        "name": "Surface water temperature"
       }
     }
   },

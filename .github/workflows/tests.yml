@@ -29,4 +29,8 @@ jobs:
           cache: pip
           cache-dependency-path: requirements_test.txt
       - run: pip install -r requirements_test.txt
+      - name: Install the frontend version matching Home Assistant
+        run: |
+          FRONTEND=$(python -c "import json, pathlib, homeassistant.components.frontend as f; print(json.loads((pathlib.Path(f.__file__).parent / 'manifest.json').read_text())['requirements'][0])")
+          pip install "$FRONTEND"
       - run: pytest -q --cov=custom_components.baltic_marine --cov-report=term-missing

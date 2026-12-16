@@ -17,6 +17,7 @@ CONF_MAX_AGE: Final = "max_age"
 CONF_SHIP_CATEGORIES: Final = "ship_categories"
 CONF_MIN_SPEED: Final = "min_speed"
 CONF_PIER_HEIGHT: Final = "pier_height"
+CONF_ALGAE_RADIUS: Final = "algae_radius"
 CONF_PIER_MARGIN: Final = "pier_margin"
 CONF_FORECAST_HOURS: Final = "forecast_hours"
 CONF_WIND_WINDY: Final = "wind_windy"
@@ -34,6 +35,9 @@ DEFAULT_MIN_SPEED_KN: Final = 0.5
 
 DEFAULT_PIER_MARGIN_CM: Final = 10.0
 DEFAULT_FORECAST_HOURS: Final = 6
+DEFAULT_ALGAE_RADIUS_KM: Final = 20.0
+DEFAULT_ALGAE_DAYS: Final = 7
+MAX_SYKE_TEMPERATURE_KM: Final = 30.0
 
 MIN_SCAN_INTERVAL_S: Final = 30
 WEATHER_SCAN_INTERVAL: Final = timedelta(minutes=15)
@@ -56,3 +60,4 @@ MAX_VESSELS_IN_ATTRIBUTES: Final = 25
 
 ATTRIBUTION: Final = "Vessel data: Fintraffic / digitraffic.fi, licence CC 4.0 BY"
 ATTRIBUTION_FMI: Final = "Weather and sea data: Finnish Meteorological Institute, CC BY 4.0"
+ATTRIBUTION_SYKE: Final = "Water data: Finnish Environment Institute SYKE, CC BY 4.0"

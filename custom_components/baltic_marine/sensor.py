@@ -17,13 +17,15 @@ from homeassistant.const import DEGREE, UnitOfLength, UnitOfSpeed, UnitOfTempera
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import ATTRIBUTION_FMI, MAX_VESSELS_IN_ATTRIBUTES
+from .api.syke import AlgaeLevel
+from .const import ATTRIBUTION_FMI, ATTRIBUTION_SYKE, MAX_VESSELS_IN_ATTRIBUTES
 from .coordinator import AisCoordinator, AisData
 from .data import BalticMarineConfigEntry
 from .entity import BalticMarineEntity
 from .geo import compass_point
 from .marine import BoatingCondition
 from .models import Vessel
+from .syke_coordinator import NO_OBSERVATIONS, SykeCoordinator, SykeData
 from .weather_coordinator import MarineWeather, MarineWeatherCoordinator
 
 PARALLEL_UPDATES = 0
@@ -145,6 +147,7 @@ async def async_setup_entry(
         for desc in WEATHER_SENSORS
         if not desc.requires_pier or data.weather.pier_height_cm is not None
     )
+    entities.extend(SykeSensor(data.syke, desc) for desc in SYKE_SENSORS)
     async_add_entities(entities)
 
 
@@ -389,5 +392,90 @@ class MarineWeatherSensor(BalticMarineEntity[MarineWeatherCoordinator], SensorEn
     def extra_state_attributes(self) -> dict[str, Any] | None:
         """Return extra attributes."""
         if self.entity_description.attrs_fn is None:
+            return None
+        return self.entity_description.attrs_fn(self.coordinator, self.coordinator.data)
+
+
+# ---------------------------------------------------------------------------
+# SYKE: cyanobacteria and surface water temperature
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, kw_only=True)
+class SykeSensorDescription(SensorEntityDescription):
+    """SYKE sensor description."""
+
+    value_fn: Callable[[SykeCoordinator, SykeData], Any]
+    attrs_fn: Callable[[SykeCoordinator, SykeData], dict[str, Any]] | None = None
+
+
+def _algae_attrs(c: SykeCoordinator, d: SykeData) -> dict[str, Any]:
+    nearest_obs = d.algae_nearest
+    return {
+        "radius_km": c.algae_radius_km,
+        "days": c.algae_days,
+        "observation_count": len(d.algae),
+        "nearest": nearest_obs.as_dict() if nearest_obs else None,
+        "latest": d.algae[0].as_dict() if d.algae else None,
+        "observations": [o.as_dict() for o in d.algae[:15]],
+    }
+
+
+def _temp_attrs(c: SykeCoordinator, d: SykeData) -> dict[str, Any]:
+    t = d.water_temperature
+    if t is None:
+        return {}
+    return {
+        "station": t.station,
+        "observed_at": t.time.isoformat(),
+        "station_distance_km": round(t.distance_km, 1),
+        "station_latitude": round(t.latitude, 4),
+        "station_longitude": round(t.longitude, 4),
+    }
+
+
+SYKE_SENSORS: tuple[SykeSensorDescription, ...] = (
+    SykeSensorDescription(
+        key="algae_situation",
+        icon="mdi:bacteria-outline",
+        device_class=SensorDeviceClass.ENUM,
+        options=[*(lvl.value for lvl in AlgaeLevel), NO_OBSERVATIONS],
+        value_fn=lambda c, d: d.algae_max.value if d.algae_max else NO_OBSERVATIONS,
+        attrs_fn=_algae_attrs,
+    ),
+    SykeSensorDescription(
+        key="surface_water_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda c, d: d.water_temperature.value if d.water_temperature else None,
+        attrs_fn=_temp_attrs,
+    ),
+)
+
+
+class SykeSensor(BalticMarineEntity[SykeCoordinator], SensorEntity):
+    """SYKE sensor."""
+
+    _attr_attribution = ATTRIBUTION_SYKE
+    entity_description: SykeSensorDescription
+
+    def __init__(self, coordinator: SykeCoordinator, description: SykeSensorDescription) -> None:
+        """Initialise."""
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+
+    @property
+    def native_value(self) -> Any:
+        """Return the state."""
+        if self.coordinator.data is None:
+            return None
+        return self.entity_description.value_fn(self.coordinator, self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return extra attributes."""
+        if self.entity_description.attrs_fn is None or self.coordinator.data is None:
             return None
         return self.entity_description.attrs_fn(self.coordinator, self.coordinator.data)

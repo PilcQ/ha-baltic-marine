@@ -19,6 +19,9 @@ glance:
 - 🚢 **Which ship is passing right now?** Name, type, speed, destination and when it passes.
 - 🌊 **Is it safe to go out on the water?** A clear *Good / Windy / Warning* state from wind, gusts and waves, now and for the next hours.
 - 🏝️ **Will the water reach the pier?** Sea level now and forecast, compared with your own pier height.
+- 🦠 **Can I swim?** Cyanobacteria (blue-green algae) observations near you and the water temperature.
+
+<p align="center"><img src="docs/card.png" alt="Baltic Marine card" width="440"><br><sub>Card preview with sample data</sub></p>
 
 Finland (Fintraffic Digitraffic, FMI, SYKE) is supported first. Sweden, Estonia, Germany,
 Poland and Denmark are on the roadmap.
@@ -61,6 +64,16 @@ Event data contains `name`, `mmsi`, `category`, `speed_kn`, `destination`, `dist
 | `sensor.<name>_wave_height_forecast` | WAM wave forecast at your location (sea points only). |
 | `sensor.<name>_wind_speed`, `_wind_gust`, `_wind_direction` | FMI Harmonie forecast for the current hour; hourly forecast in attributes. |
 
+### Water quality (SYKE)
+
+| Entity | Description |
+| --- | --- |
+| `sensor.<name>_cyanobacteria` | Highest cyanobacteria level reported within the algae radius (default 20 km) in the last 7 days: *none / little / abundant / very abundant*, or *no recent observations*. Attributes list the nearest and latest observations with place and note. |
+| `sensor.<name>_surface_water_temperature` | Surface water temperature from the nearest SYKE hydrology station (lakes, rivers, coast) within 30 km. |
+
+Cyanobacteria are monitored from June to September, so out of season the sensor shows
+*no recent observations*.
+
 The nearest FMI station is picked automatically from its coordinates, so nothing has to be
 configured per station.
 
@@ -77,6 +90,26 @@ These suit small boats in coastal and archipelago waters. Always check the offic
 
 You can add several locations (for example the cottage and the home marina). Each one is its
 own device.
+
+## Marine Hub card
+
+The integration ships its own dashboard card and loads it automatically, so there is nothing
+extra to install. Add it from the card picker (**Baltic Marine**) or in YAML:
+
+```yaml
+type: custom:baltic-marine-card
+device_id: 0123456789abcdef   # optional, defaults to the first Baltic Marine location
+vessels: 5                    # nearby vessels to list
+show_weather: true
+show_sea_level: true
+show_algae: true
+show_vessels: true
+```
+
+The card shows the boating condition (now and ahead), wind, waves and water temperature,
+the sea level forecast with your pier line, the cyanobacteria situation, the next passing ship
+and the nearest vessels. It is translated into English and Finnish and follows your theme.
+Tap any section to open the entity's details.
 
 ## Installation
 
@@ -166,6 +199,7 @@ automation:
 | Source | Data | Licence |
 | --- | --- | --- |
 | [Fintraffic Digitraffic Marine](https://www.digitraffic.fi/en/marine-traffic/) | AIS vessel positions and metadata | CC 4.0 BY |
+| [Finnish Environment Institute SYKE](https://www.syke.fi/en-US/Open_information/Open_web_services/Environmental_data_API) | Cyanobacteria observations (vesi.fi / Järviwiki), surface water temperature | CC BY 4.0 |
 | [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) | Sea level (mareographs and forecast), wave buoys, WAM wave forecast, Harmonie wind forecast, water temperature | CC BY 4.0 |
 
 AIS coverage comes from Fintraffic's Finnish receiver network: the Gulf of Finland, the
@@ -175,7 +209,7 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 
 - [x] 0.1: Digitraffic AIS vessels, alert zone, events
 - [x] 0.2: FMI marine weather (waves, wind, sea level), "boating conditions" state, sea level vs. pier
-- [ ] 0.3: SYKE water temperature and algae situation, Marine Hub dashboard card
+- [x] 0.3: SYKE water temperature and cyanobacteria situation, Marine Hub dashboard card
 - [ ] 1.0: Marketplace release
 - [ ] Next: Sweden (SMHI, Sjöfartsverket), Estonia, Germany (BSH), Denmark, Poland
 

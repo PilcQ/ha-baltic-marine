@@ -20,6 +20,7 @@ async def async_get_config_entry_diagnostics(
     coordinator = entry.runtime_data.ais
     data = coordinator.data
     weather = entry.runtime_data.weather.data
+    syke = entry.runtime_data.syke.data
     return {
         "entry": {
             "data": async_redact_data(dict(entry.data), TO_REDACT),
@@ -36,6 +37,13 @@ async def async_get_config_entry_diagnostics(
             "condition": weather.condition.condition.value if weather else None,
             "sea_level_forecast_points": len(weather.sea_level_forecast) if weather else 0,
             "wave_forecast_points": len(weather.wave_forecast) if weather else 0,
+        },
+        "syke": {
+            "errors": syke.errors if syke else None,
+            "algae_observations": len(syke.algae) if syke else None,
+            "water_temperature_station": (
+                syke.water_temperature.station if syke and syke.water_temperature else None
+            ),
         },
         "sample": [
             {k: v for k, v in vessel.as_dict().items() if k not in ("latitude", "longitude")}
