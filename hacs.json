@@ -1,16 +1,12 @@
 {
-  "name": "Baltic Marine",
+  "name": "Baltic Marine – Finland / Suomi",
   "homeassistant": "2025.10.0",
   "render_readme": true,
   "country": [
     "FI",
+    "AX",
     "SE",
-    "EE",
-    "DE",
-    "PL",
-    "DK",
-    "LV",
-    "LT"
+    "EE"
   ],
   "zip_release": true,
   "filename": "baltic_marine.zip"

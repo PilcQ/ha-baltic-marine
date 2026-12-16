@@ -38,6 +38,7 @@ from .const import (
     CONF_WAVE_WINDY,
     CONF_WIND_WARNING,
     CONF_WIND_WINDY,
+    COVERAGE_AREA,
     DEFAULT_ALERT_RADIUS_KM,
     DEFAULT_ALGAE_RADIUS_KM,
     DEFAULT_FORECAST_HOURS,
@@ -50,6 +51,7 @@ from .const import (
     MAX_RADIUS_KM,
     MIN_SCAN_INTERVAL_S,
 )
+from .geo import in_polygon
 from .marine import Thresholds
 from .models import ShipCategory
 
@@ -107,7 +109,9 @@ class BalticMarineConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             lat = float(user_input[CONF_LOCATION][CONF_LATITUDE])
             lon = float(user_input[CONF_LOCATION][CONF_LONGITUDE])
-            if user_input[CONF_ALERT_RADIUS] > user_input[CONF_RADIUS]:
+            if not in_polygon(lat, lon, COVERAGE_AREA):
+                errors[CONF_LOCATION] = "outside_coverage"
+            elif user_input[CONF_ALERT_RADIUS] > user_input[CONF_RADIUS]:
                 errors[CONF_ALERT_RADIUS] = "alert_radius_too_large"
             else:
                 await self.async_set_unique_id(f"{lat:.4f}_{lon:.4f}")
