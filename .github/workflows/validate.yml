@@ -27,5 +27,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Topics/brands are checked once the repo is public and listed
-          ignore: brands topics
