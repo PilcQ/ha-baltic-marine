@@ -15,6 +15,7 @@ from homeassistant.loader import async_get_integration
 
 from .api import DigitrafficAisClient
 from .api.fmi import FmiClient
+from .api.smhi import SmhiClient
 from .api.syke import SykeClient
 from .const import DOMAIN
 from .coordinator import AisCoordinator
@@ -45,7 +46,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry)
     """Set up Baltic Marine from a config entry."""
     session = async_get_clientsession(hass)
     ais = AisCoordinator(hass, entry, DigitrafficAisClient(session))
-    weather = MarineWeatherCoordinator(hass, entry, FmiClient(session))
+    weather = MarineWeatherCoordinator(hass, entry, FmiClient(session), SmhiClient(session))
     await ais.async_config_entry_first_refresh()
     syke = SykeCoordinator(hass, entry, SykeClient(session))
     await weather.async_config_entry_first_refresh()

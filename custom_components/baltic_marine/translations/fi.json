@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Lisää sijainti",
-        "description": "Valitse seurattava paikka, esim. mökkilaituri tai venesatama. Alusdata tulee Fintrafficin Digitrafficista (Suomen AIS-verkko, kattaa suurimman osan pohjoista Itämerta).",
+        "description": "Valitse seurattava paikka, esim. mökkilaituri tai venesatama. Tuettu alue: Suomi, Suomenlahti (myös Viron pohjoisrannikko), Saaristomeri, Ahvenanmaa ja Pohjanlahti (myös Ruotsin rannikko).",
         "data": {
           "name": "Nimi",
           "location": "Sijainti",
@@ -20,7 +20,8 @@
     },
     "error": {
       "cannot_connect": "Digitraffic ei vastaa. Yritä myöhemmin uudelleen.",
-      "alert_radius_too_large": "Hälytyssäde ei voi olla hakusädettä suurempi."
+      "alert_radius_too_large": "Hälytyssäde ei voi olla hakusädettä suurempi.",
+      "outside_coverage": "Sijainti on palvelun kattavuusalueen ulkopuolella. Baltic Marine tukee toistaiseksi Suomea ja Fintrafficin AIS-verkon aluetta: Suomenlahti, Saaristomeri, Ahvenanmaa ja Pohjanlahti."
     },
     "abort": {
       "already_configured": "Tämä sijainti on jo määritetty."

@@ -30,6 +30,7 @@ from .api.fmi import (
     Series,
     nearest,
 )
+from .api.smhi import SmhiClient, SmhiError
 from .const import (
     CONF_FORECAST_HOURS,
     CONF_GUST_WARNING,
@@ -69,10 +70,14 @@ class Station:
     latitude: float
     longitude: float
     distance_km: float
+    name: str | None = None
+    source: str = "FMI"
 
     def as_dict(self) -> dict[str, Any]:
         """Attributes."""
         return {
+            "source": self.source,
+            "station": self.name,
             "station_latitude": round(self.latitude, 4),
             "station_longitude": round(self.longitude, 4),
             "station_distance_km": round(self.distance_km, 1),
@@ -140,7 +145,11 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
     config_entry: BalticMarineConfigEntry
 
     def __init__(
-        self, hass: HomeAssistant, entry: BalticMarineConfigEntry, client: FmiClient
+        self,
+        hass: HomeAssistant,
+        entry: BalticMarineConfigEntry,
+        client: FmiClient,
+        smhi: SmhiClient | None = None,
     ) -> None:
         """Initialise."""
         super().__init__(
@@ -152,6 +161,7 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         )
         opts = {**entry.data, **entry.options}
         self.client = client
+        self.smhi = smhi
         self.latitude: float = opts[CONF_LATITUDE]
         self.longitude: float = opts[CONF_LONGITUDE]
         pier = opts.get(CONF_PIER_HEIGHT)
@@ -176,26 +186,31 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             "wave_forecast": self.client.async_wave_forecast(lat, lon),
             "weather_forecast": self.client.async_weather_forecast(lat, lon),
         }
+        if self.smhi is not None:
+            calls["smhi"] = self.smhi.async_observations()
         results = await asyncio.gather(*calls.values(), return_exceptions=True)
         data: dict[str, list[Series]] = {}
         errors: list[str] = []
         for key, result in zip(calls, results, strict=True):
-            if isinstance(result, FmiError):
+            if isinstance(result, (FmiError, SmhiError)):
                 _LOGGER.debug("FMI %s failed: %s", key, result)
                 errors.append(key)
             elif isinstance(result, BaseException):
                 raise result
             else:
                 data[key] = result
-        if not data:
+        if not any(k != "smhi" for k in data):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="update_failed",
                 translation_placeholders={"error": "FMI: all requests failed"},
             )
         weather = MarineWeather(errors=errors)
-        self._apply_mareograph(weather, data.get("mareograph", []))
-        self._apply_waves(weather, data.get("waves", []))
+        # Swedish stations are normalised to FMI parameters, so the nearest
+        # station is chosen across both countries.
+        smhi = data.get("smhi", [])
+        self._apply_mareograph(weather, data.get("mareograph", []) + smhi)
+        self._apply_waves(weather, data.get("waves", []) + smhi)
         self._apply_forecasts(weather, data)
         self._derive(weather)
         return weather
@@ -207,12 +222,12 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             ts, mm = s.latest(P_SEA_LEVEL_MM)
             w.sea_level_cm = round(mm / 10, 1)
             w.sea_level_time = ts
-            w.sea_level_station = Station(s.latitude, s.longitude, dist)
+            w.sea_level_station = Station(s.latitude, s.longitude, dist, s.name, s.source)
         temp = nearest(series, self.latitude, self.longitude, P_WATER_TEMP_MAREO)
         if temp:
             s, dist = temp
             w.water_temp = s.latest(P_WATER_TEMP_MAREO)[1]
-            w.water_temp_station = Station(s.latitude, s.longitude, dist)
+            w.water_temp_station = Station(s.latitude, s.longitude, dist, s.name, s.source)
 
     def _apply_waves(self, w: MarineWeather, series: list[Series]) -> None:
         found = nearest(series, self.latitude, self.longitude, P_WAVE_HS)
@@ -223,13 +238,13 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
                 w.wave_period = p[1]
             if d := s.latest(P_WAVE_DIR):
                 w.wave_direction = d[1]
-            w.wave_station = Station(s.latitude, s.longitude, dist)
+            w.wave_station = Station(s.latitude, s.longitude, dist, s.name, s.source)
         # A closer buoy may beat the mareograph for water temperature
         temp = nearest(series, self.latitude, self.longitude, P_WATER_TEMP_BUOY)
         if temp and (w.water_temp_station is None or temp[1] < w.water_temp_station.distance_km):
             s, dist = temp
             w.water_temp = s.latest(P_WATER_TEMP_BUOY)[1]
-            w.water_temp_station = Station(s.latitude, s.longitude, dist)
+            w.water_temp_station = Station(s.latitude, s.longitude, dist, s.name, s.source)
 
     def _apply_forecasts(self, w: MarineWeather, data: dict[str, list[Series]]) -> None:
         now = datetime.now(UTC) - timedelta(minutes=30)

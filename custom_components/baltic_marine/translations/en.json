@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Add a location",
-        "description": "Pick the spot to watch, e.g. your cottage pier or marina. Vessel data comes from Fintraffic Digitraffic (Finnish AIS network, covers most of the northern Baltic Sea).",
+        "description": "Pick the spot to watch, e.g. your cottage pier or marina. Supported area: Finland, the Gulf of Finland (incl. the Estonian north coast), the Archipelago Sea, Åland and the Gulf of Bothnia (incl. the Swedish coast).",
         "data": {
           "name": "Name",
           "location": "Location",
@@ -20,7 +20,8 @@
     },
     "error": {
       "cannot_connect": "Could not reach Digitraffic. Try again later.",
-      "alert_radius_too_large": "Alert radius must not exceed the search radius."
+      "alert_radius_too_large": "Alert radius must not exceed the search radius.",
+      "outside_coverage": "This location is outside the supported area. Baltic Marine currently covers Finland and the area of Fintraffic's AIS network: the Gulf of Finland, the Archipelago Sea, Åland and the Gulf of Bothnia."
     },
     "abort": {
       "already_configured": "This location is already configured."

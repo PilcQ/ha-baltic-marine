@@ -1,4 +1,5 @@
 <h1 align="center">🚢 Baltic Marine for Home Assistant</h1>
+<p align="center"><i>Finland · Suomi · Åland · Gulf of Finland · Gulf of Bothnia</i></p>
 
 <p align="center">
   <b>A marine situational picture for your cottage, pier or boat.</b><br>
@@ -32,11 +33,26 @@
 | 🏝️ | **Will the water reach the pier?** | Sea level now and forecast compared with your own pier height |
 | 🦠 | **Can I swim?** | Cyanobacteria (blue-green algae) reports nearby and the water temperature |
 
-🇫🇮 **Finland is supported first** (Fintraffic Digitraffic, FMI, SYKE). Sweden, Estonia, Germany,
-Poland and Denmark are on the [roadmap](#-roadmap).
+## 📍 Coverage
+
+Baltic Marine covers **Finland (Suomi)** and the area of Fintraffic's AIS network (Digitraffic):
+
+- 🇫🇮 the whole Finnish coast, archipelago and inland lakes
+- 🇦🇽 Åland and the Åland Sea
+- 🌊 the Gulf of Finland, including the Estonian north coast
+- 🌊 the Gulf of Bothnia, including the Swedish east coast (sea level, water temperature and waves from SMHI stations)
+
+Setup checks that your location is inside this area. Other Baltic countries are on the
+[roadmap](#-roadmap).
+
+> **Suomeksi:** Baltic Marine tuo Home Assistantiin laivaliikenteen (AIS), merisään, meriveden
+> korkeuden laituriin verrattuna, sinilevätilanteen ja veden lämpötilan Suomen rannikolta,
+> järviltä, Ahvenanmaalta, Suomenlahdelta ja Pohjanlahdelta. Integraatio ja kortti toimivat
+> suomeksi.
 
 ## 📑 Contents
 
+- [Coverage](#-coverage)
 - [Installation](#-installation)
 - [Configuration](#-configuration)
 - [Entities](#-entities)
@@ -140,8 +156,9 @@ Event data contains `name`, `mmsi`, `category`, `speed_kn`, `destination`, `dist
 | `sensor.<name>_wave_height_forecast` | WAM wave forecast at your location (sea points only). |
 | `sensor.<name>_wind_speed`, `_wind_gust`, `_wind_direction` | FMI Harmonie forecast for the current hour; hourly forecast in attributes. |
 
-The nearest FMI station is picked automatically from its coordinates, so nothing has to be
-configured per station.
+The nearest station is picked automatically from its coordinates, across FMI (Finland) and
+SMHI (Sweden), so nothing has to be configured per station. The `source` and `station`
+attributes tell which one is used.
 
 ### Water quality (SYKE)
 
@@ -235,6 +252,7 @@ automation:
 | --- | --- | --- |
 | [Fintraffic Digitraffic Marine](https://www.digitraffic.fi/en/marine-traffic/) | AIS vessel positions and metadata | CC 4.0 BY |
 | [Finnish Environment Institute SYKE](https://www.syke.fi/en-US/Open_information/Open_web_services/Environmental_data_API) | Cyanobacteria observations (vesi.fi / Järviwiki), surface water temperature | CC BY 4.0 |
+| [SMHI open data](https://opendata.smhi.se/apidocs/ocobs/) | Swedish coastal stations: sea level (vs. mean water), water temperature, wave height | CC BY 4.0 |
 | [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) | Sea level (mareographs and forecast), wave buoys, WAM wave forecast, Harmonie wind forecast, water temperature | CC BY 4.0 |
 
 AIS coverage comes from Fintraffic's Finnish receiver network: the Gulf of Finland, the
@@ -251,7 +269,8 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 - [x] 0.2: FMI marine weather (waves, wind, sea level), "boating conditions" state, sea level vs. pier
 - [x] 0.3: SYKE water temperature and cyanobacteria situation, Marine Hub dashboard card
 - [x] 1.0: First public release
-- [ ] Next: Sweden (SMHI, Sjöfartsverket), Estonia, Germany (BSH), Denmark, Poland
+- [x] 1.1: Coverage check for the Digitraffic area, Swedish Gulf of Bothnia stations (SMHI)
+- [ ] Next: Estonia, then the rest of the Baltic (Sweden south, Germany, Denmark, Poland)
 
 <details>
 <summary><b>🛠️ Development</b></summary>

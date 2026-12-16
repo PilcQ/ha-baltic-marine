@@ -61,3 +61,28 @@ MAX_VESSELS_IN_ATTRIBUTES: Final = 25
 ATTRIBUTION: Final = "Vessel data: Fintraffic / digitraffic.fi, licence CC 4.0 BY"
 ATTRIBUTION_FMI: Final = "Weather and sea data: Finnish Meteorological Institute, CC BY 4.0"
 ATTRIBUTION_SYKE: Final = "Water data: Finnish Environment Institute SYKE, CC BY 4.0"
+
+# Area where Fintraffic's AIS network (Digitraffic) sees vessels, plus Finnish
+# inland waters: Finland, Gulf of Finland (incl. the Estonian north coast),
+# Archipelago Sea, Åland, Åland Sea and the Gulf of Bothnia (incl. the Swedish
+# east coast). Polygon of (lon, lat) points.
+COVERAGE_AREA: Final = (
+    (19.0, 59.2),
+    (28.5, 59.2),
+    (31.6, 60.0),
+    (31.6, 62.5),
+    (30.5, 64.5),
+    (29.5, 66.5),
+    (29.5, 70.1),
+    (26.0, 70.1),
+    (20.5, 69.1),
+    (23.5, 67.0),
+    (23.5, 66.0),
+    (21.0, 65.5),
+    (20.0, 64.0),
+    (18.5, 63.0),
+    (16.9, 61.0),
+    (17.0, 60.5),
+    (18.0, 60.0),
+    (18.7, 59.6),
+)

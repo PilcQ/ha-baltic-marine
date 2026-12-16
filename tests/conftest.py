@@ -51,6 +51,7 @@ def mock_api(aioclient_mock):
     aioclient_mock.get(f"{BASE}/vessels/265000000", status=404)
     mock_fmi(aioclient_mock)
     mock_syke(aioclient_mock)
+    mock_smhi(aioclient_mock)
     return aioclient_mock
 
 
@@ -219,3 +220,32 @@ def mock_syke(aioclient_mock, algae=None, temp_status: int | None = None) -> Non
             ]
         },
     )
+
+
+SMHI = "https://opendata-download-ocobs.smhi.se/api/version/1.0/parameter"
+
+
+def smhi_station_set(value: float, ago_h: float = 1) -> dict:
+    """SMHI station-set response with one station (Umeå area)."""
+    ms = int((datetime.now(UTC) - timedelta(hours=ago_h)).timestamp() * 1000)
+    return {
+        "station": [
+            {
+                "key": "2224",
+                "name": "Holmsund",
+                "latitude": 63.6833,
+                "longitude": 20.35,
+                "value": [{"date": ms - 3600000, "value": value - 1}, {"date": ms, "value": value}],
+            }
+        ]
+    }
+
+
+def mock_smhi(aioclient_mock, status: int | None = None) -> None:
+    """Register SMHI ocobs responses (parameters 12, 5, 1)."""
+    for parameter, value in ((12, -14.0), (5, 2.5), (1, 0.4)):
+        url = f"{SMHI}/{parameter}/station-set/all/period/latest-day/data.json"
+        if status:
+            aioclient_mock.get(url, status=status)
+        else:
+            aioclient_mock.get(url, json=smhi_station_set(value))

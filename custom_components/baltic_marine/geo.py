@@ -56,6 +56,18 @@ def closest_point_of_approach(
     return math.hypot(cx, cy), t_h * 60.0
 
 
+def in_polygon(lat: float, lon: float, polygon: tuple[tuple[float, float], ...]) -> bool:
+    """Ray casting point-in-polygon test; polygon points are (lon, lat)."""
+    inside = False
+    j = len(polygon) - 1
+    for i, (xi, yi) in enumerate(polygon):
+        xj, yj = polygon[j]
+        if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
 def compass_point(deg: float) -> str:
     """Return an 8-point compass direction for a bearing."""
     points = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")

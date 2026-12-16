@@ -63,6 +63,8 @@ class Series:
     values: dict[str, list[tuple[datetime, float]]] = field(
         default_factory=lambda: defaultdict(list)
     )
+    name: str | None = None
+    source: str = "FMI"
 
     def latest(self, param: str) -> tuple[datetime, float] | None:
         """Newest non-NaN value of a parameter."""
