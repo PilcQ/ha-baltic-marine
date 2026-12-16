@@ -1,0 +1,21 @@
+{
+  "dataUpdatedTime": "2026-12-16T07:00:00Z",
+  "type": "FeatureCollection",
+  "features": [
+    {"mmsi": 230629000, "type": "Feature",
+     "geometry": {"type": "Point", "coordinates": [25.00, 60.15]},
+     "properties": {"mmsi": 230629000, "sog": 12.3, "cog": 270.0, "navStat": 0, "rot": 0,
+                    "posAcc": true, "raim": false, "heading": 271, "timestamp": 10,
+                    "timestampExternal": 1797000000000}},
+    {"mmsi": 276001000, "type": "Feature",
+     "geometry": {"type": "Point", "coordinates": [25.05, 60.12]},
+     "properties": {"mmsi": 276001000, "sog": 0.0, "cog": 360.0, "navStat": 5, "rot": -128,
+                    "posAcc": false, "raim": false, "heading": 511, "timestamp": 60,
+                    "timestampExternal": 1797000000000}},
+    {"mmsi": 265000000, "type": "Feature",
+     "geometry": {"type": "Point", "coordinates": [26.50, 60.50]},
+     "properties": {"mmsi": 265000000, "sog": 15.0, "cog": 90.0, "navStat": 0, "rot": 0,
+                    "posAcc": true, "raim": false, "heading": 90, "timestamp": 1,
+                    "timestampExternal": 1797000000000}}
+  ]
+}

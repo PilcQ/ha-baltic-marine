@@ -1,0 +1,100 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lisää sijainti",
+        "description": "Valitse seurattava paikka, esim. mökkilaituri tai venesatama. Alusdata tulee Fintrafficin Digitrafficista (Suomen AIS-verkko, kattaa suurimman osan pohjoista Itämerta).",
+        "data": {
+          "name": "Nimi",
+          "location": "Sijainti",
+          "radius": "Hakusäde",
+          "alert_radius": "Hälytyssäde"
+        },
+        "data_description": {
+          "radius": "Tämän etäisyyden sisällä olevia aluksia seurataan.",
+          "alert_radius": "Tapahtumat ja hälytysanturi laukeavat, kun alus tulee näin lähelle."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Digitraffic ei vastaa. Yritä myöhemmin uudelleen.",
+      "alert_radius_too_large": "Hälytyssäde ei voi olla hakusädettä suurempi."
+    },
+    "abort": {
+      "already_configured": "Tämä sijainti on jo määritetty."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Baltic Marine -asetukset",
+        "data": {
+          "radius": "Hakusäde",
+          "alert_radius": "Hälytyssäde",
+          "scan_interval": "Päivitysväli",
+          "max_age": "Ohita sijainnit, jotka ovat vanhempia kuin",
+          "min_speed": "Liikkuvan aluksen vähimmäisnopeus",
+          "ship_categories": "Vain nämä alustyypit (tyhjä = kaikki)"
+        }
+      }
+    },
+    "error": {
+      "alert_radius_too_large": "Hälytyssäde ei voi olla hakusädettä suurempi."
+    }
+  },
+  "selector": {
+    "ship_categories": {
+      "options": {
+        "passenger": "Matkustaja-alus",
+        "cargo": "Rahtialus",
+        "tanker": "Säiliöalus",
+        "high_speed": "Pika-alus",
+        "tug": "Hinaaja",
+        "fishing": "Kalastusalus",
+        "sailing": "Purjealus",
+        "pleasure": "Huvivene",
+        "pilot": "Luotsialus",
+        "search_and_rescue": "Meripelastus",
+        "authority": "Viranomainen / sotilas",
+        "special": "Erikoisalus",
+        "other": "Muu",
+        "unknown": "Tuntematon"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "vessel_in_alert_zone": {
+        "name": "Alus hälytysalueella"
+      }
+    },
+    "sensor": {
+      "vessels_in_range": {
+        "name": "Aluksia alueella"
+      },
+      "moving_vessels": {
+        "name": "Liikkuvia aluksia"
+      },
+      "nearest_vessel": {
+        "name": "Lähin alus"
+      },
+      "nearest_vessel_distance": {
+        "name": "Lähimmän aluksen etäisyys"
+      },
+      "nearest_moving_vessel": {
+        "name": "Lähin liikkuva alus"
+      },
+      "next_passing_vessel": {
+        "name": "Seuraava ohittava alus"
+      },
+      "next_passing_time": {
+        "name": "Seuraava ohitusaika"
+      }
+    }
+  },
+  "exceptions": {
+    "update_failed": {
+      "message": "Virhe alusdatan haussa: {error}"
+    }
+  }
+}
