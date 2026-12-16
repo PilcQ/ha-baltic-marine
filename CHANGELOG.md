@@ -6,7 +6,7 @@ Release notes are taken from this file: the section whose heading matches the ve
 
 ### 🚢 Card: vessel icons
 - Tugs and high-speed craft now have their own icons in the vessel list (they were blank, as Material Design Icons has no tug or speedboat).
-- Special craft (e.g. dredgers, icebreakers' service vessels) use an anchor icon.
+- Special craft (dredging, diving, port tenders, medical transport) use an anchor icon.
 
 ## 1.2.1
 
