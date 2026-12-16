@@ -286,6 +286,11 @@ pytest
 ruff check . && ruff format --check .
 ```
 
+**Releasing:** bump `version` in `custom_components/baltic_marine/manifest.json` and add a
+matching `## <version>` section to [CHANGELOG.md](CHANGELOG.md). When the change reaches `main`
+and the tests pass, the *Auto release* workflow tags `v<version>`, publishes the release with
+those notes and attaches `baltic_marine.zip`.
+
 </details>
 
 ## 💬 Support

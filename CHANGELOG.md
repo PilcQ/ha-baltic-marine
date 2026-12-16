@@ -1,0 +1,48 @@
+# Changelog
+
+Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
+
+## 1.2.0
+
+This release includes everything from 1.1 (never published separately) and the Estonian north coast.
+
+### 🇪🇪 Estonian north coast
+- Sea level and water temperature from Estonian Environment Agency (Ilmateenistus) coastal stations such as Pirita, Loksa, Kunda, Narva-Jõesuu and Paldiski.
+- Estonian stations report sea level vs. **EH2000**. The `reference` attribute of the sea level sensor tells which reference is in use, and the 24 h pier forecast is skipped when the two references would be mixed.
+- Only sea stations are used, so an inland river station never wins the "nearest water temperature".
+
+### 📍 Coverage: Finland and the Digitraffic area
+- Setup checks that your location is in the supported area: Finland (coast and lakes), the Gulf of Finland (incl. the Estonian north coast), the Archipelago Sea, Åland and the Gulf of Bothnia. Other locations get a clear message.
+
+### 🇸🇪 Swedish coast of the Gulf of Bothnia
+- Sea level (vs. mean water), water temperature and wave height from SMHI stations. The nearest station is picked automatically across FMI, SMHI and Ilmateenistus.
+- Sea level, water temperature and wave sensors show `source` and `station` attributes.
+
+### 🔎 Easier to find
+- Marketplace name "Baltic Marine – Finland / Suomi", plus a README coverage section and a Finnish summary.
+
+## 1.0.0
+
+First public release of **Baltic Marine**: a marine situational picture for your cottage, pier or boat, built on Finnish open data.
+
+### 🚢 Vessel traffic (Fintraffic Digitraffic AIS)
+- Vessels in range, nearest vessel, nearest moving vessel, next passing vessel and pass time (CPA/TCPA)
+- Alert zone binary sensor and `baltic_marine_vessel_entered_alert_zone` / `_left_alert_zone` events
+
+### 🌊 Marine weather and pier (FMI)
+- Boating condition **Good / Windy / Warning**, now and for the next hours, with reasons and adjustable thresholds
+- Sea level (nearest mareograph) with 48 h forecast, sea level forecast max
+- Optional pier height: pier clearance and pier flood risk
+- Wave height (buoy and WAM forecast), wind speed/gust/direction, water temperature
+
+### 🦠 Water quality (SYKE)
+- Cyanobacteria situation within a radius (last 7 days)
+- Surface water temperature from the nearest SYKE station
+
+### 🗺️ Marine Hub card
+- `custom:baltic-marine-card` ships with the integration and loads automatically (en/fi)
+
+Finland first. Sweden, Estonia, Germany, Poland and Denmark are on the roadmap.
+
+**Note:** this is the first release, and the data sources have been tested with recorded fixtures. Please [open an issue](https://github.com/PilcQ/ha-baltic-marine/issues) if a sensor stays unknown in your area.
+
