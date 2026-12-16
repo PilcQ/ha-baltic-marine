@@ -18,13 +18,13 @@ from .api.fmi import FmiClient
 from .api.ilmateenistus import IlmateenistusClient
 from .api.smhi import SmhiClient
 from .api.syke import SykeClient
-from .const import DOMAIN
+from .const import DOMAIN, MARKER_URL
 from .coordinator import AisCoordinator
 from .data import BalticMarineConfigEntry, BalticMarineData
 from .syke_coordinator import SykeCoordinator
 from .weather_coordinator import MarineWeatherCoordinator
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.GEO_LOCATION, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CARD_FILE = "baltic-marine-card.js"
@@ -34,9 +34,13 @@ CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Serve the Marine Hub dashboard card and load it on every dashboard."""
     integration = await async_get_integration(hass, DOMAIN)
-    path = Path(__file__).parent / "frontend" / CARD_FILE
+    frontend = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, str(path), cache_headers=False)]
+        [
+            StaticPathConfig(CARD_URL, str(frontend / CARD_FILE), cache_headers=False),
+            # Map markers for the vessel geo_location entities
+            StaticPathConfig(MARKER_URL, str(frontend / "markers"), cache_headers=True),
+        ]
     )
     # Version query busts the browser cache after an update
     add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")

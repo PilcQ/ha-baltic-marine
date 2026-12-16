@@ -61,6 +61,7 @@ Setup checks that your location is inside this area. Other Baltic countries are 
 - [Configuration](#-configuration)
 - [Entities](#-entities)
 - [Marine Hub card](#-marine-hub-card)
+- [Vessels on the map](#-vessels-on-the-map)
 - [Automation examples](#-automation-examples)
 - [Data sources](#-data-sources)
 - [Roadmap](#-roadmap)
@@ -98,6 +99,7 @@ More options under **Configure**:
 | Update interval (AIS) | 60 s |
 | Ignore positions older than | 20 min |
 | Minimum speed of a moving vessel | 0.5 kn |
+| Show vessels on the map | on |
 | Ship types | all (filter e.g. passenger, cargo, tanker, tug, pleasure craft) |
 | Pier flood warning margin | 10 cm |
 | Cyanobacteria search radius | 20 km |
@@ -196,6 +198,37 @@ sea level forecast with your pier line, the cyanobacteria situation, the next pa
 the nearest vessels. It is translated into English and Finnish, follows your theme, and opens
 the entity details when you tap a section.
 
+## 🛳 Vessels on the map
+
+Every vessel inside the search radius is also a `geo_location` entity, so it shows on the
+Home Assistant **Map** with a marker for its type. The entities come and go with the vessels
+and are not added to the entity registry.
+
+```yaml
+type: map
+geo_location_sources:
+  - baltic_marine
+entities:
+  - zone.home
+hours_to_show: 0
+```
+
+<p align="center"><img src="docs/markers.png" alt="Map markers by ship type" width="560"></p>
+
+Each marker has the vessel's name, distance (km), speed, course, destination and ETA as
+attributes. Turn the feature off in **Configure → Show vessels on the map**.
+
+> [!TIP]
+> In a busy harbour this adds many short-lived entities to the history. To keep the database
+> small, exclude them from the recorder:
+>
+> ```yaml
+> recorder:
+>   exclude:
+>     entity_globs:
+>       - geo_location.*
+> ```
+
 ## 🤖 Automation examples
 
 ### Ferry close to the pier
@@ -278,6 +311,7 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 - [x] 1.0: First public release
 - [x] 1.1: Coverage check for the Digitraffic area, Swedish Gulf of Bothnia stations (SMHI)
 - [x] 1.2: Estonian north coast stations (sea level, water temperature)
+- [x] 1.3: Vessels on the Home Assistant map
 - [ ] Next: the rest of the Baltic (Sweden south, Estonia west coast, Latvia, Germany, Denmark, Poland)
 
 <details>

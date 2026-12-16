@@ -2,6 +2,13 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.3.0
+
+### 🗺️ Vessels on the map
+- Every vessel in the search radius now shows on the Home Assistant map, with a marker for its type (passenger, cargo, tanker, tug, high-speed, fishing, sailing, pilot, rescue, authority, special).
+- Map card: `geo_location_sources: [baltic_marine]`. Name, distance, speed, course, destination and ETA are in the marker's details.
+- Can be turned off in Configure → Show vessels on the map.
+
 ## 1.2.2
 
 ### 🚢 Card: vessel icons
