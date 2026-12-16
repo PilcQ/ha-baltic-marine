@@ -10,6 +10,7 @@ from homeassistant.const import CONF_LATITUDE, CONF_LOCATION, CONF_LONGITUDE, CO
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     LocationSelector,
     NumberSelector,
     NumberSelectorConfig,
@@ -34,6 +35,7 @@ from .const import (
     CONF_RADIUS,
     CONF_SCAN_INTERVAL,
     CONF_SHIP_CATEGORIES,
+    CONF_SHOW_ON_MAP,
     CONF_WAVE_WARNING,
     CONF_WAVE_WINDY,
     CONF_WIND_WARNING,
@@ -47,6 +49,7 @@ from .const import (
     DEFAULT_PIER_MARGIN_CM,
     DEFAULT_RADIUS_KM,
     DEFAULT_SCAN_INTERVAL_S,
+    DEFAULT_SHOW_ON_MAP,
     DOMAIN,
     MAX_RADIUS_KM,
     MIN_SCAN_INTERVAL_S,
@@ -220,6 +223,10 @@ class BalticMarineOptionsFlow(OptionsFlow):
                         mode=NumberSelectorMode.BOX,
                     )
                 ),
+                vol.Required(
+                    CONF_SHOW_ON_MAP,
+                    default=current.get(CONF_SHOW_ON_MAP, DEFAULT_SHOW_ON_MAP),
+                ): BooleanSelector(),
                 vol.Optional(
                     CONF_SHIP_CATEGORIES,
                     default=current.get(CONF_SHIP_CATEGORIES, []),

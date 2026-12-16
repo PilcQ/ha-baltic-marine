@@ -16,6 +16,7 @@ CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_MAX_AGE: Final = "max_age"
 CONF_SHIP_CATEGORIES: Final = "ship_categories"
 CONF_MIN_SPEED: Final = "min_speed"
+CONF_SHOW_ON_MAP: Final = "show_on_map"
 CONF_PIER_HEIGHT: Final = "pier_height"
 CONF_ALGAE_RADIUS: Final = "algae_radius"
 CONF_PIER_MARGIN: Final = "pier_margin"
@@ -32,6 +33,8 @@ DEFAULT_ALERT_RADIUS_KM: Final = 2.0
 DEFAULT_SCAN_INTERVAL_S: Final = 60
 DEFAULT_MAX_AGE_MIN: Final = 20
 DEFAULT_MIN_SPEED_KN: Final = 0.5
+DEFAULT_SHOW_ON_MAP: Final = True
+MARKER_URL: Final = "/baltic_marine/markers"
 
 DEFAULT_PIER_MARGIN_CM: Final = 10.0
 DEFAULT_FORECAST_HOURS: Final = 6
