@@ -1,4 +1,6 @@
-<h1 align="center">🚢 Baltic Marine for Home Assistant</h1>
+<p align="center"><img src="custom_components/baltic_marine/brand/icon@2x.png" alt="Baltic Marine icon" width="128"></p>
+
+<h1 align="center">Baltic Marine for Home Assistant</h1>
 <p align="center"><i>Finland · Suomi · Åland · Gulf of Finland · Gulf of Bothnia</i></p>
 
 <p align="center">

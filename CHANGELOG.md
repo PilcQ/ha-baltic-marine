@@ -2,6 +2,11 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.2.1
+
+### 🎨 Icon
+- The integration now has its own icon, shown in Settings → Devices & services and in the Marketplace (Home Assistant 2026.3 or newer).
+
 ## 1.2.0
 
 This release includes everything from 1.1 (never published separately) and the Estonian north coast.

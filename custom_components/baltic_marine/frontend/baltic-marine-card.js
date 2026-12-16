@@ -11,7 +11,7 @@
  *   show_algae: true
  */
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 const DOMAIN = "baltic_marine";
 
 const TEXT = {
