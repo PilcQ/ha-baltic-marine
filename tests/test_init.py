@@ -107,3 +107,18 @@ async def test_diagnostics_redacts_location(hass: HomeAssistant, config_entry, m
     diag = await async_get_config_entry_diagnostics(hass, config_entry)
     assert diag["entry"]["data"]["latitude"] == "**REDACTED**"
     assert diag["vessel_count"] == 2
+
+
+async def test_card_is_served(hass: HomeAssistant, config_entry, mock_api, hass_client) -> None:
+    """The dashboard card JS is served and registered as an extra module."""
+    from homeassistant.components.frontend import DATA_EXTRA_JS_URL_ES5, DATA_EXTRA_MODULE_URL
+
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_client()
+    resp = await client.get("/baltic_marine/baltic-marine-card.js")
+    assert resp.status == 200
+    assert "baltic-marine-card" in await resp.text()
+    urls = list(hass.data[DATA_EXTRA_MODULE_URL].urls) + list(hass.data[DATA_EXTRA_JS_URL_ES5].urls)
+    assert any(u.startswith("/baltic_marine/baltic-marine-card.js?v=") for u in urls)

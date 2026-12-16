@@ -15,6 +15,8 @@ from custom_components.baltic_marine.const import CONF_ALERT_RADIUS, CONF_RADIUS
 FIXTURES = Path(__file__).parent / "fixtures"
 BASE = "https://meri.digitraffic.fi/api/ais/v1"
 WFS = "https://opendata.fmi.fi/wfs"
+OPEN311 = "https://rajapinnat.ymparisto.fi/api/kansalaishavainnot/1.0/requests.json"
+HYDRO = "https://rajapinnat.ymparisto.fi/api/Hydrologiarajapinta/1.2/odata"
 HOME = {CONF_LATITUDE: 60.15, CONF_LONGITUDE: 24.98}
 
 
@@ -48,6 +50,7 @@ def mock_api(aioclient_mock):
     aioclient_mock.get(f"{BASE}/vessels/276001000", status=404)
     aioclient_mock.get(f"{BASE}/vessels/265000000", status=404)
     mock_fmi(aioclient_mock)
+    mock_syke(aioclient_mock)
     return aioclient_mock
 
 
@@ -130,3 +133,89 @@ def mock_fmi(aioclient_mock, **overrides) -> None:
             aioclient_mock.get(WFS, params={"storedquery_id": query}, status=body)
         else:
             aioclient_mock.get(WFS, params={"storedquery_id": query}, text=body)
+
+
+def _ago(hours: float) -> str:
+    return (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def algae_records() -> list[dict]:
+    """Open311 algae observations: two near home, one far away, one invalid."""
+    base = {"service_code": "algaebloom_service_code_201808151546171", "status": "valid"}
+    return [
+        {
+            **base,
+            "service_request_id": 1,
+            "lat": 60.166,
+            "long": 24.898,
+            "requested_datetime": _ago(30),
+            "address": "Hietaniemi",
+            "attributes": {
+                "algaebloom_singlevaluelist_201808151546174": "3",
+                "additionalinfo": "Ei kannata uida",
+            },
+        },
+        {
+            **base,
+            "service_request_id": 2,
+            "lat": 60.152,
+            "long": 24.99,
+            "requested_datetime": _ago(5),
+            "address": "Mökkiranta",
+            "attributes": {"algaebloom_singlevaluelist_201808151546174": "2"},
+        },
+        {
+            **base,
+            "service_request_id": 3,
+            "lat": 61.5,
+            "long": 23.8,
+            "requested_datetime": _ago(5),
+            "attributes": {"algaebloom_singlevaluelist_201808151546174": "4"},
+        },
+        {
+            **base,
+            "service_request_id": 4,
+            "lat": 60.15,
+            "long": 24.98,
+            "status": "invalid",
+            "requested_datetime": _ago(5),
+            "attributes": {"algaebloom_singlevaluelist_201808151546174": "4"},
+        },
+    ]
+
+
+def mock_syke(aioclient_mock, algae=None, temp_status: int | None = None) -> None:
+    """Register SYKE responses."""
+    aioclient_mock.get(OPEN311, json=algae if algae is not None else algae_records())
+    if temp_status:
+        aioclient_mock.get(f"{HYDRO}/LampoPintavesi", status=temp_status)
+        return
+    aioclient_mock.get(
+        f"{HYDRO}/LampoPintavesi",
+        json={
+            "value": [
+                {"Paikka_Id": 11, "Aika": _ago(30)[:-1], "Arvo": 3.1},
+                {"Paikka_Id": 11, "Aika": _ago(6)[:-1], "Arvo": 3.4},
+                {"Paikka_Id": 22, "Aika": _ago(6)[:-1], "Arvo": 9.9},
+            ]
+        },
+    )
+    aioclient_mock.get(
+        f"{HYDRO}/Paikka",
+        json={
+            "value": [
+                {
+                    "Paikka_Id": 11,
+                    "Nimi": "Vantaanjoki, Pitkäkoski",
+                    "KoordErTmPohj": 6676000,
+                    "KoordErTmIta": 388000,
+                },
+                {
+                    "Paikka_Id": 22,
+                    "Nimi": "Oulujärvi",
+                    "KoordErTmPohj": 7130000,
+                    "KoordErTmIta": 530000,
+                },
+            ]
+        },
+    )

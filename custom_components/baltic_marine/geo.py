@@ -60,3 +60,45 @@ def compass_point(deg: float) -> str:
     """Return an 8-point compass direction for a bearing."""
     points = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     return points[round(deg / 45.0) % 8]
+
+
+def tm35fin_to_wgs84(northing: float, easting: float) -> tuple[float, float]:
+    """Convert ETRS-TM35FIN (EPSG:3067) to WGS84 lat/lon (degrees).
+
+    TM35FIN is transverse Mercator on GRS80 with central meridian 27°E,
+    scale 0.9996 and false easting 500 000 m. GRS80 and WGS84 differ by
+    well under a metre here.
+    """
+    a = 6378137.0
+    f = 1 / 298.257222101
+    k0 = 0.9996
+    lon0 = math.radians(27.0)
+    e2 = f * (2 - f)
+    n = f / (2 - f)
+    big_a = a / (1 + n) * (1 + n**2 / 4 + n**4 / 64)
+    xi = northing / (k0 * big_a)
+    eta = (easting - 500000.0) / (k0 * big_a)
+    b1 = n / 2 - 2 * n**2 / 3 + 37 * n**3 / 96
+    b2 = n**2 / 48 + n**3 / 15
+    b3 = 17 * n**3 / 480
+    xi_p = (
+        xi
+        - b1 * math.sin(2 * xi) * math.cosh(2 * eta)
+        - b2 * math.sin(4 * xi) * math.cosh(4 * eta)
+        - b3 * math.sin(6 * xi) * math.cosh(6 * eta)
+    )
+    eta_p = (
+        eta
+        - b1 * math.cos(2 * xi) * math.sinh(2 * eta)
+        - b2 * math.cos(4 * xi) * math.sinh(4 * eta)
+        - b3 * math.cos(6 * xi) * math.sinh(6 * eta)
+    )
+    chi = math.asin(math.sin(xi_p) / math.cosh(eta_p))
+    lat = (
+        chi
+        + (e2 / 2 + 5 * e2**2 / 24 + e2**3 / 12) * math.sin(2 * chi)
+        + (7 * e2**2 / 48 + 29 * e2**3 / 240) * math.sin(4 * chi)
+        + (7 * e2**3 / 120) * math.sin(6 * chi)
+    )
+    lon = lon0 + math.atan2(math.sinh(eta_p), math.cos(xi_p))
+    return math.degrees(lat), math.degrees(lon)

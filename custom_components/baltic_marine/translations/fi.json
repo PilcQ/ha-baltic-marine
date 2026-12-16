@@ -44,7 +44,8 @@
           "wind_warning": "Tuuli: varoitus alkaen",
           "gust_warning": "Puuskat: varoitus alkaen",
           "wave_windy": "Aallot: tuulinen alkaen",
-          "wave_warning": "Aallot: varoitus alkaen"
+          "wave_warning": "Aallot: varoitus alkaen",
+          "algae_radius": "Sinilevähavaintojen hakusäde"
         },
         "data_description": {
           "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata.",
@@ -157,6 +158,19 @@
       },
       "wind_direction": {
         "name": "Tuulen suunta"
+      },
+      "algae_situation": {
+        "name": "Sinilevätilanne",
+        "state": {
+          "none": "Ei sinilevää",
+          "little": "Sinilevää vähän",
+          "abundant": "Sinilevää runsaasti",
+          "very_abundant": "Sinilevää erittäin runsaasti",
+          "no_observations": "Ei tuoreita havaintoja"
+        }
+      },
+      "surface_water_temperature": {
+        "name": "Pintaveden lämpötila"
       }
     }
   },

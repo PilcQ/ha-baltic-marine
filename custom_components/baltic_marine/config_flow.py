@@ -24,6 +24,7 @@ import voluptuous as vol
 from .api import DigitrafficAisClient, DigitrafficConnectionError
 from .const import (
     CONF_ALERT_RADIUS,
+    CONF_ALGAE_RADIUS,
     CONF_FORECAST_HOURS,
     CONF_GUST_WARNING,
     CONF_MAX_AGE,
@@ -38,6 +39,7 @@ from .const import (
     CONF_WIND_WARNING,
     CONF_WIND_WINDY,
     DEFAULT_ALERT_RADIUS_KM,
+    DEFAULT_ALGAE_RADIUS_KM,
     DEFAULT_FORECAST_HOURS,
     DEFAULT_MAX_AGE_MIN,
     DEFAULT_MIN_SPEED_KN,
@@ -230,6 +232,10 @@ class BalticMarineOptionsFlow(OptionsFlow):
                     CONF_PIER_MARGIN,
                     default=current.get(CONF_PIER_MARGIN, DEFAULT_PIER_MARGIN_CM),
                 ): _num(0, 100, 1, "cm"),
+                vol.Required(
+                    CONF_ALGAE_RADIUS,
+                    default=current.get(CONF_ALGAE_RADIUS, DEFAULT_ALGAE_RADIUS_KM),
+                ): _num(1, 100, 1, "km"),
                 vol.Required(
                     CONF_FORECAST_HOURS,
                     default=current.get(CONF_FORECAST_HOURS, DEFAULT_FORECAST_HOURS),

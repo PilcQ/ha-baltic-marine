@@ -2,17 +2,43 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .api import DigitrafficAisClient
 from .api.fmi import FmiClient
+from .api.syke import SykeClient
+from .const import DOMAIN
 from .coordinator import AisCoordinator
 from .data import BalticMarineConfigEntry, BalticMarineData
+from .syke_coordinator import SykeCoordinator
 from .weather_coordinator import MarineWeatherCoordinator
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+CARD_FILE = "baltic-marine-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the Marine Hub dashboard card and load it on every dashboard."""
+    integration = await async_get_integration(hass, DOMAIN)
+    path = Path(__file__).parent / "frontend" / CARD_FILE
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(path), cache_headers=False)]
+    )
+    # Version query busts the browser cache after an update
+    add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry) -> bool:
@@ -21,8 +47,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry)
     ais = AisCoordinator(hass, entry, DigitrafficAisClient(session))
     weather = MarineWeatherCoordinator(hass, entry, FmiClient(session))
     await ais.async_config_entry_first_refresh()
+    syke = SykeCoordinator(hass, entry, SykeClient(session))
     await weather.async_config_entry_first_refresh()
-    entry.runtime_data = BalticMarineData(ais=ais, weather=weather)
+    # SYKE is a nice-to-have: don't block setup if it is down
+    await syke.async_refresh()
+    entry.runtime_data = BalticMarineData(ais=ais, weather=weather, syke=syke)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
