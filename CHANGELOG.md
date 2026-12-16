@@ -2,6 +2,11 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.3.1
+
+### 🧭 Direction of travel on the map
+- Moving vessels now have an arrow on their map marker pointing in the direction of travel (course over ground, or heading). Vessels at rest show the plain marker.
+
 ## 1.3.0
 
 ### 🗺️ Vessels on the map

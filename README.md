@@ -215,7 +215,7 @@ hours_to_show: 0
 
 <p align="center"><img src="docs/markers.png" alt="Map markers by ship type" width="560"></p>
 
-Each marker has the vessel's name, distance (km), speed, course, destination and ETA as
+Moving vessels get an arrow on the marker that points in the direction of travel. Each marker has the vessel's name, distance (km), speed, course, destination and ETA as
 attributes. Turn the feature off in **Configure → Show vessels on the map**.
 
 > [!TIP]
