@@ -3,19 +3,18 @@
 from __future__ import annotations
 
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.update_coordinator import CoordinatorEntity, DataUpdateCoordinator
 
 from .const import ATTRIBUTION, DOMAIN, MANUFACTURER
-from .coordinator import AisCoordinator
 
 
-class BalticMarineEntity(CoordinatorEntity[AisCoordinator]):
-    """Common entity attributes."""
+class BalticMarineEntity[C: DataUpdateCoordinator](CoordinatorEntity[C]):
+    """Common entity attributes. All entities of a location share one device."""
 
     _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
 
-    def __init__(self, coordinator: AisCoordinator, key: str) -> None:
+    def __init__(self, coordinator: C, key: str) -> None:
         """Initialise."""
         super().__init__(coordinator)
         entry = coordinator.config_entry
@@ -25,7 +24,7 @@ class BalticMarineEntity(CoordinatorEntity[AisCoordinator]):
             identifiers={(DOMAIN, entry.entry_id)},
             name=entry.title,
             manufacturer=MANUFACTURER,
-            model="Vessel traffic (AIS)",
+            model="Marine Hub",
             entry_type=DeviceEntryType.SERVICE,
-            configuration_url="https://www.digitraffic.fi/en/marine-traffic/",
+            configuration_url="https://github.com/PilcQ/ha-baltic-marine",
         )

@@ -17,13 +17,15 @@ AIS vessel traffic with local sea conditions so your dashboard can answer three 
 glance:
 
 - 🚢 **Which ship is passing right now?** Name, type, speed, destination and when it passes.
-- 🌊 **Is it safe to go out on the water?** *(coming in 0.2: FMI waves, wind and sea level)*
-- 🏝️ **Will the water reach the pier?** *(coming in 0.2: sea level vs. your pier height)*
+- 🌊 **Is it safe to go out on the water?** A clear *Good / Windy / Warning* state from wind, gusts and waves, now and for the next hours.
+- 🏝️ **Will the water reach the pier?** Sea level now and forecast, compared with your own pier height.
 
 Finland (Fintraffic Digitraffic, FMI, SYKE) is supported first. Sweden, Estonia, Germany,
 Poland and Denmark are on the roadmap.
 
-## Features (v0.1)
+## Features
+
+### Vessel traffic (AIS)
 
 | Entity | Description |
 | --- | --- |
@@ -43,6 +45,35 @@ Poland and Denmark are on the roadmap.
 
 Event data contains `name`, `mmsi`, `category`, `speed_kn`, `destination`, `distance_km`,
 `bearing`, `location` and more.
+
+### Marine weather and pier (FMI)
+
+| Entity | Description |
+| --- | --- |
+| `sensor.<name>_boating_condition` | **Good / Windy / Warning** right now. Attributes: `reasons` (e.g. `wind_fresh`, `waves_high`), the inputs used and the thresholds. |
+| `sensor.<name>_boating_condition_ahead` | Worst condition in the look-ahead window (default 6 h). |
+| `sensor.<name>_sea_level` | Sea level (cm vs. theoretical mean water) from the nearest FMI mareograph, with a 48 h forecast in the `forecast` attribute. |
+| `sensor.<name>_sea_level_forecast_max` | Highest forecast sea level in the next 24 h. |
+| `sensor.<name>_pier_clearance` | How many cm the pier deck is above the water *(when pier height is set)*. |
+| `binary_sensor.<name>_pier_flood_risk` | On when the water is, or is forecast to be, within the margin (default 10 cm) of the pier deck *(when pier height is set)*. |
+| `sensor.<name>_water_temperature` | Water temperature from the nearest mareograph or wave buoy. |
+| `sensor.<name>_wave_height` | Significant wave height at the nearest FMI wave buoy (with period and direction). |
+| `sensor.<name>_wave_height_forecast` | WAM wave forecast at your location (sea points only). |
+| `sensor.<name>_wind_speed`, `_wind_gust`, `_wind_direction` | FMI Harmonie forecast for the current hour; hourly forecast in attributes. |
+
+The nearest FMI station is picked automatically from its coordinates, so nothing has to be
+configured per station.
+
+**Boating condition defaults** (adjustable under *Configure*):
+
+| | Windy from | Warning from |
+| --- | --- | --- |
+| Wind (10 min mean) | 6 m/s | 10 m/s |
+| Gusts | | 14 m/s |
+| Significant wave height | 0.5 m | 1.0 m |
+
+These suit small boats in coastal and archipelago waters. Always check the official
+[FMI marine forecast and warnings](https://en.ilmatieteenlaitos.fi/marine-weather-online) before heading out.
 
 You can add several locations (for example the cottage and the home marina). Each one is its
 own device.
@@ -69,10 +100,16 @@ Copy `custom_components/baltic_marine` into your `config/custom_components/` fol
 | Location | HA home | Pick the spot on the map, e.g. your pier. |
 | Search radius | 10 km | Vessels inside this radius are tracked (max 100 km). |
 | Alert radius | 2 km | Triggers the binary sensor and events. |
+| Pier height | *(empty)* | Pier deck height in **cm above theoretical mean water** (the reference FMI uses for sea level). Leave empty to skip pier sensors. |
 
 Under **Configure** you can also set the update interval (default 60 s), ignore stale positions
 (default 20 min), the minimum speed of a "moving" vessel and a ship type filter
-(passenger, cargo, tanker, tug, pleasure craft and so on).
+(passenger, cargo, tanker, tug, pleasure craft and so on), the pier height and flood margin,
+the boating condition look-ahead and all boating condition thresholds.
+
+> **How do I find my pier height?** Measure the deck height above the water on a day when
+> `sensor.<name>_sea_level` is known, then add the two: *pier height = measured height + sea level*.
+> Example: deck is 65 cm above the water while sea level is +15 cm → pier height 80 cm.
 
 ## Automation examples
 
@@ -106,11 +143,30 @@ conditions:
     value_template: "{{ trigger.event.data.category in ['cargo', 'tanker'] }}"
 ```
 
+Warn when the water is about to reach the pier:
+
+```yaml
+automation:
+  - alias: "Sea level near the pier"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.cottage_pier_flood_risk
+        to: "on"
+    actions:
+      - action: notify.mobile_app_phone
+        data:
+          title: "🌊 Sea level rising"
+          message: >
+            Forecast max {{ states('sensor.cottage_sea_level_forecast_max') }} cm,
+            pier clearance now {{ states('sensor.cottage_pier_clearance') }} cm.
+```
+
 ## Data sources
 
 | Source | Data | Licence |
 | --- | --- | --- |
 | [Fintraffic Digitraffic Marine](https://www.digitraffic.fi/en/marine-traffic/) | AIS vessel positions and metadata | CC 4.0 BY |
+| [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) | Sea level (mareographs and forecast), wave buoys, WAM wave forecast, Harmonie wind forecast, water temperature | CC BY 4.0 |
 
 AIS coverage comes from Fintraffic's Finnish receiver network: the Gulf of Finland, the
 Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Proper.
@@ -118,7 +174,7 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 ## Roadmap
 
 - [x] 0.1: Digitraffic AIS vessels, alert zone, events
-- [ ] 0.2: FMI marine weather (waves, wind, sea level), "boating conditions" state, sea level vs. pier
+- [x] 0.2: FMI marine weather (waves, wind, sea level), "boating conditions" state, sea level vs. pier
 - [ ] 0.3: SYKE water temperature and algae situation, Marine Hub dashboard card
 - [ ] 1.0: Marketplace release
 - [ ] Next: Sweden (SMHI, Sjöfartsverket), Estonia, Germany (BSH), Denmark, Poland

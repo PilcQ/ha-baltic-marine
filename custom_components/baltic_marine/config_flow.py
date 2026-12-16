@@ -24,21 +24,50 @@ import voluptuous as vol
 from .api import DigitrafficAisClient, DigitrafficConnectionError
 from .const import (
     CONF_ALERT_RADIUS,
+    CONF_FORECAST_HOURS,
+    CONF_GUST_WARNING,
     CONF_MAX_AGE,
     CONF_MIN_SPEED,
+    CONF_PIER_HEIGHT,
+    CONF_PIER_MARGIN,
     CONF_RADIUS,
     CONF_SCAN_INTERVAL,
     CONF_SHIP_CATEGORIES,
+    CONF_WAVE_WARNING,
+    CONF_WAVE_WINDY,
+    CONF_WIND_WARNING,
+    CONF_WIND_WINDY,
     DEFAULT_ALERT_RADIUS_KM,
+    DEFAULT_FORECAST_HOURS,
     DEFAULT_MAX_AGE_MIN,
     DEFAULT_MIN_SPEED_KN,
+    DEFAULT_PIER_MARGIN_CM,
     DEFAULT_RADIUS_KM,
     DEFAULT_SCAN_INTERVAL_S,
     DOMAIN,
     MAX_RADIUS_KM,
     MIN_SCAN_INTERVAL_S,
 )
+from .marine import Thresholds
 from .models import ShipCategory
+
+
+def _num(min_v: float, max_v: float, step: float, unit: str) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=min_v, max=max_v, step=step, unit_of_measurement=unit, mode=NumberSelectorMode.BOX
+        )
+    )
+
+
+def _pier_field(defaults: dict[str, Any]) -> dict:
+    """Optional pier height: cm above theoretical mean water (FMI reference)."""
+    return {
+        vol.Optional(
+            CONF_PIER_HEIGHT,
+            description={"suggested_value": defaults.get(CONF_PIER_HEIGHT)},
+        ): _num(-100, 500, 1, "cm"),
+    }
 
 
 def _km(max_value: float, step: float = 0.1) -> NumberSelector:
@@ -95,6 +124,11 @@ class BalticMarineConfigFlow(ConfigFlow, domain=DOMAIN):
                             CONF_LONGITUDE: lon,
                             CONF_RADIUS: float(user_input[CONF_RADIUS]),
                             CONF_ALERT_RADIUS: float(user_input[CONF_ALERT_RADIUS]),
+                            **(
+                                {CONF_PIER_HEIGHT: float(user_input[CONF_PIER_HEIGHT])}
+                                if user_input.get(CONF_PIER_HEIGHT) is not None
+                                else {}
+                            ),
                         },
                     )
 
@@ -110,6 +144,7 @@ class BalticMarineConfigFlow(ConfigFlow, domain=DOMAIN):
                 ): TextSelector(),
                 vol.Required(CONF_LOCATION, default=location_default): LocationSelector(),
                 **_radius_schema(defaults),
+                **_pier_field(defaults),
             }
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
@@ -128,10 +163,17 @@ class BalticMarineOptionsFlow(OptionsFlow):
         """Manage options."""
         errors: dict[str, str] = {}
         current = {**self.config_entry.data, **self.config_entry.options}
+        t = Thresholds()
         if user_input is not None:
             if user_input[CONF_ALERT_RADIUS] > user_input[CONF_RADIUS]:
                 errors[CONF_ALERT_RADIUS] = "alert_radius_too_large"
+            elif user_input[CONF_WIND_WINDY] > user_input[CONF_WIND_WARNING] or (
+                user_input[CONF_WAVE_WINDY] > user_input[CONF_WAVE_WARNING]
+            ):
+                errors["base"] = "thresholds_order"
             else:
+                # Clearing the pier height must override the value saved at setup
+                user_input.setdefault(CONF_PIER_HEIGHT, None)
                 return self.async_create_entry(data=user_input)
 
         schema = vol.Schema(
@@ -183,6 +225,30 @@ class BalticMarineOptionsFlow(OptionsFlow):
                         translation_key=CONF_SHIP_CATEGORIES,
                     )
                 ),
+                **_pier_field(current),
+                vol.Required(
+                    CONF_PIER_MARGIN,
+                    default=current.get(CONF_PIER_MARGIN, DEFAULT_PIER_MARGIN_CM),
+                ): _num(0, 100, 1, "cm"),
+                vol.Required(
+                    CONF_FORECAST_HOURS,
+                    default=current.get(CONF_FORECAST_HOURS, DEFAULT_FORECAST_HOURS),
+                ): _num(1, 24, 1, "h"),
+                vol.Required(
+                    CONF_WIND_WINDY, default=current.get(CONF_WIND_WINDY, t.wind_windy)
+                ): _num(1, 30, 0.5, "m/s"),
+                vol.Required(
+                    CONF_WIND_WARNING, default=current.get(CONF_WIND_WARNING, t.wind_warning)
+                ): _num(1, 40, 0.5, "m/s"),
+                vol.Required(
+                    CONF_GUST_WARNING, default=current.get(CONF_GUST_WARNING, t.gust_warning)
+                ): _num(1, 50, 0.5, "m/s"),
+                vol.Required(
+                    CONF_WAVE_WINDY, default=current.get(CONF_WAVE_WINDY, t.wave_windy)
+                ): _num(0.1, 5, 0.1, "m"),
+                vol.Required(
+                    CONF_WAVE_WARNING, default=current.get(CONF_WAVE_WARNING, t.wave_warning)
+                ): _num(0.1, 8, 0.1, "m"),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
