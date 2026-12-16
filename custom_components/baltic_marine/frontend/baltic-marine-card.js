@@ -11,7 +11,7 @@
  *   show_algae: true
  */
 
-const VERSION = "1.2.1";
+const VERSION = "1.2.2";
 const DOMAIN = "baltic_marine";
 
 const TEXT = {
@@ -123,19 +123,35 @@ const TEXT = {
   },
 };
 
+// Material Design Icons has no tug or speedboat, so those two are drawn here
+// (24x24, same style as mdi:ferry: vessel over a wave line).
+const WAVE = '<path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 20.5c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1"/>';
+const CUSTOM_ICONS = {
+  tug: '<path fill-rule="evenodd" d="M11 4h1.2v4H11zM16 5.5h2.6V13H16zM7.5 8h8v5h-8zM9 9.3v1.9h2.2V9.3zm3.4 0v1.9h2.2V9.3zM3 11.5h3v1.5H3zM2 13h20l-2.6 4.5H4.8z"/>' + WAVE,
+  high_speed: '<path d="M2 14.5 22 12l-2.8 5H4.6zM9.5 12.6 12.8 9h2.6l-1.6 3.1z"/>' + WAVE,
+};
+
 const CAT_ICON = {
   passenger: "mdi:ferry",
   cargo: "mdi:ferry",
   tanker: "mdi:ferry",
-  high_speed: "mdi:speedboat",
-  tug: "mdi:tugboat",
   fishing: "mdi:fish",
   sailing: "mdi:sail-boat",
   pleasure: "mdi:sail-boat",
   pilot: "mdi:ship-wheel",
   search_and_rescue: "mdi:lifebuoy",
   authority: "mdi:shield-account",
+  special: "mdi:anchor",
 };
+
+/** Icon for a vessel category: a drawn SVG or an MDI icon (ferry as fallback). */
+function vesselIcon(category) {
+  const svg = CUSTOM_ICONS[category];
+  if (svg) {
+    return `<svg class="vicon" viewBox="0 0 24 24" fill="currentColor" role="img" aria-hidden="true">${svg}</svg>`;
+  }
+  return `<ha-icon icon="${CAT_ICON[category] || "mdi:ferry"}"></ha-icon>`;
+}
 
 const CONDITION_COLOR = {
   good: "var(--success-color, #43a047)",
@@ -408,7 +424,7 @@ class BalticMarineCard extends HTMLElement {
       const when = Number.isFinite(mins) ? (mins < 1 ? this._t("now") : this._t("in_min", { m: Math.round(mins) })) : "";
       nextHtml = `
         <div class="next" data-entity="${esc(entities.next_passing_vessel)}">
-          <ha-icon icon="${CAT_ICON[at.category] || "mdi:ferry"}"></ha-icon>
+          ${vesselIcon(at.category)}
           <div class="grow">
             <div class="label">${esc(this._t("next_pass"))}</div>
             <div class="vname">${esc(next.state)}</div>
@@ -422,7 +438,7 @@ class BalticMarineCard extends HTMLElement {
           .map(
             (v) => `
         <div class="vessel">
-          <ha-icon icon="${CAT_ICON[v.category] || "mdi:ferry"}"></ha-icon>
+          ${vesselIcon(v.category)}
           <div class="grow">
             <div class="vname">${esc(v.name)}</div>
             <div class="sub">${esc(this._t(`cat.${v.category}`))}${v.destination ? ` → ${esc(v.destination)}` : ""}</div>
@@ -479,11 +495,13 @@ const STYLE = `<style>
   .next { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px;
     background: color-mix(in srgb, var(--primary-color) 12%, transparent); }
   .next > ha-icon { --mdc-icon-size: 32px; color: var(--primary-color); }
+  .next > .vicon { width: 32px; height: 32px; flex: 0 0 auto; color: var(--primary-color); }
   .next .when { text-align: right; font-weight: 600; }
   .vname { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .vessels { display: flex; flex-direction: column; gap: 6px; }
   .vessel { display: flex; align-items: center; gap: 12px; }
   .vessel > ha-icon { color: var(--secondary-text-color); }
+  .vessel > .vicon { width: 24px; height: 24px; flex: 0 0 auto; color: var(--secondary-text-color); }
   .right { text-align: right; white-space: nowrap; }
   .bearing { --mdc-icon-size: 14px; color: var(--secondary-text-color); }
   .pad { padding: 4px 0; }

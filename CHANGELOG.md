@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.2.2
+
+### 🚢 Card: vessel icons
+- Tugs and high-speed craft now have their own icons in the vessel list (they were blank, as Material Design Icons has no tug or speedboat).
+- Special craft (e.g. dredgers, icebreakers' service vessels) use an anchor icon.
+
 ## 1.2.1
 
 ### 🎨 Icon
