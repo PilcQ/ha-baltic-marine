@@ -18,7 +18,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .const import ATTRIBUTION, CONF_SHOW_ON_MAP, DEFAULT_SHOW_ON_MAP, DOMAIN
 from .coordinator import AisCoordinator
 from .data import BalticMarineConfigEntry
-from .markers import marker_url
+from .markers import marker_url, vessel_direction
 from .models import ShipCategory, Vessel
 
 PARALLEL_UPDATES = 0
@@ -112,10 +112,7 @@ class VesselLocationEntity(GeolocationEvent):
     @property
     def direction(self) -> float | None:
         """Direction of travel: course over ground (or heading) when moving."""
-        if (self._vessel.speed_kn or 0) < self._coordinator.min_speed:
-            return None
-        loc = self._vessel.location
-        return loc.cog if loc.cog is not None else loc.heading
+        return vessel_direction(self._vessel, self._coordinator.min_speed)
 
     @property
     def entity_picture(self) -> str:

@@ -90,6 +90,11 @@ async def test_direction_marker_view(
     assert resp.content_type == "image/svg+xml"
     body = await resp.text()
     assert "rotate(90 32 32)" in body
+    resp = await client.get("/baltic_marine/marker/cargo/still.svg?highlight=1")
+    assert resp.status == 200
+    body = await resp.text()
+    assert "#ffc400" in body
+    assert "rotate(" not in body
     for bad in ("/baltic_marine/marker/tug/95.svg", "/baltic_marine/marker/whale/90.svg"):
         assert (await client.get(bad)).status == 404
 
@@ -99,3 +104,31 @@ def test_marker_url_rounding() -> None:
     assert marker_url(ShipCategory.CARGO, None) == "/baltic_marine/markers/cargo.svg"
     assert marker_url(ShipCategory.CARGO, 44) == "/baltic_marine/marker/cargo/40.svg"
     assert marker_url(ShipCategory.CARGO, 357) == "/baltic_marine/marker/cargo/0.svg"
+
+
+async def test_nearest_sensors_have_highlighted_marker(
+    hass: HomeAssistant, config_entry, mock_api
+) -> None:
+    """Nearest-vessel sensors show a gold-ringed marker on the map, not initials."""
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    nearest = hass.states.get("sensor.mokki_nearest_vessel")
+    assert nearest.attributes["entity_picture"].startswith("/baltic_marine/marker/passenger/")
+    assert nearest.attributes["entity_picture"].endswith("?highlight=1")
+    moving = hass.states.get("sensor.mokki_nearest_moving_vessel")
+    assert moving.attributes["entity_picture"].endswith("?highlight=1")
+    # Sensors without a vessel have no picture
+    assert "entity_picture" not in hass.states.get("sensor.mokki_vessels_in_range").attributes
+
+
+def test_marker_url_highlight() -> None:
+    """Highlighted markers always come from the view."""
+    assert (
+        marker_url(ShipCategory.TUG, None, highlight=True)
+        == "/baltic_marine/marker/tug/still.svg?highlight=1"
+    )
+    assert (
+        marker_url(ShipCategory.TUG, 91, highlight=True)
+        == "/baltic_marine/marker/tug/90.svg?highlight=1"
+    )
