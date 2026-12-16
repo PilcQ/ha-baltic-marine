@@ -218,6 +218,8 @@ hours_to_show: 0
 The nearest vessel, nearest moving vessel and next passing vessel sensors show on the map with
 the same ship marker in a **gold ring**, so they stand out from the other vessels.
 
+<p align="center"><img src="docs/map.jpg" alt="Vessels on the Home Assistant map off Hanko" width="640"><br><sub>Vessels off Hanko on the Home Assistant map. Map data © OpenStreetMap contributors</sub></p>
+
 <p align="center"><img src="docs/markers.png" alt="Map markers by ship type" width="560"></p>
 
 Moving vessels get an arrow on the marker that points in the direction of travel. Each marker has the vessel's name, distance (km), speed, course, destination and ETA as
