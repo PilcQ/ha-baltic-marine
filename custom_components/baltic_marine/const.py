@@ -16,6 +16,14 @@ CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_MAX_AGE: Final = "max_age"
 CONF_SHIP_CATEGORIES: Final = "ship_categories"
 CONF_MIN_SPEED: Final = "min_speed"
+CONF_PIER_HEIGHT: Final = "pier_height"
+CONF_PIER_MARGIN: Final = "pier_margin"
+CONF_FORECAST_HOURS: Final = "forecast_hours"
+CONF_WIND_WINDY: Final = "wind_windy"
+CONF_WIND_WARNING: Final = "wind_warning"
+CONF_GUST_WARNING: Final = "gust_warning"
+CONF_WAVE_WINDY: Final = "wave_windy"
+CONF_WAVE_WARNING: Final = "wave_warning"
 
 # Defaults
 DEFAULT_RADIUS_KM: Final = 10.0
@@ -24,7 +32,15 @@ DEFAULT_SCAN_INTERVAL_S: Final = 60
 DEFAULT_MAX_AGE_MIN: Final = 20
 DEFAULT_MIN_SPEED_KN: Final = 0.5
 
+DEFAULT_PIER_MARGIN_CM: Final = 10.0
+DEFAULT_FORECAST_HOURS: Final = 6
+
 MIN_SCAN_INTERVAL_S: Final = 30
+WEATHER_SCAN_INTERVAL: Final = timedelta(minutes=15)
+# Use a wave buoy observation for the boating condition only if it is this close
+MAX_BUOY_DISTANCE_KM: Final = 60.0
+# Use a mareograph observation only if it is this close
+MAX_MAREOGRAPH_DISTANCE_KM: Final = 120.0
 MAX_RADIUS_KM: Final = 100.0
 
 METADATA_TTL: Final = timedelta(hours=6)
@@ -39,3 +55,4 @@ EVENT_VESSEL_LEFT_ALERT_ZONE: Final = f"{DOMAIN}_vessel_left_alert_zone"
 MAX_VESSELS_IN_ATTRIBUTES: Final = 25
 
 ATTRIBUTION: Final = "Vessel data: Fintraffic / digitraffic.fi, licence CC 4.0 BY"
+ATTRIBUTION_FMI: Final = "Weather and sea data: Finnish Meteorological Institute, CC BY 4.0"

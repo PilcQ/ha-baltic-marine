@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import logging
+from typing import TYPE_CHECKING
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -34,9 +34,10 @@ from .const import (
 from .geo import bearing_deg, closest_point_of_approach, haversine_km
 from .models import Vessel, VesselMetadata
 
-_LOGGER = logging.getLogger(__name__)
+if TYPE_CHECKING:
+    from .data import BalticMarineConfigEntry
 
-type BalticMarineConfigEntry = ConfigEntry[AisCoordinator]
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)

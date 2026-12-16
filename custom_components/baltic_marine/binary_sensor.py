@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import BalticMarineConfigEntry
+from .const import ATTRIBUTION_FMI
+from .coordinator import AisCoordinator
+from .data import BalticMarineConfigEntry
 from .entity import BalticMarineEntity
+from .weather_coordinator import MarineWeatherCoordinator
 
 PARALLEL_UPDATES = 0
 
@@ -20,13 +23,17 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up binary sensors."""
-    async_add_entities([VesselInAlertZoneBinarySensor(entry.runtime_data)])
+    data = entry.runtime_data
+    entities: list[BinarySensorEntity] = [VesselInAlertZoneBinarySensor(data.ais)]
+    if data.weather.pier_height_cm is not None:
+        entities.append(PierFloodRiskBinarySensor(data.weather))
+    async_add_entities(entities)
 
 
-class VesselInAlertZoneBinarySensor(BalticMarineEntity, BinarySensorEntity):
+class VesselInAlertZoneBinarySensor(BalticMarineEntity[AisCoordinator], BinarySensorEntity):
     """On when at least one vessel is inside the alert radius."""
 
-    def __init__(self, coordinator) -> None:
+    def __init__(self, coordinator: AisCoordinator) -> None:
         """Initialise."""
         super().__init__(coordinator, "vessel_in_alert_zone")
 
@@ -41,4 +48,31 @@ class VesselInAlertZoneBinarySensor(BalticMarineEntity, BinarySensorEntity):
         return {
             "alert_radius_km": self.coordinator.alert_radius_km,
             "vessels": [v.as_dict() for v in self.coordinator.data.alert_zone],
+        }
+
+
+class PierFloodRiskBinarySensor(BalticMarineEntity[MarineWeatherCoordinator], BinarySensorEntity):
+    """On when the current or forecast (24 h) sea level nears the pier deck."""
+
+    _attr_attribution = ATTRIBUTION_FMI
+    _attr_device_class = BinarySensorDeviceClass.MOISTURE
+
+    def __init__(self, coordinator: MarineWeatherCoordinator) -> None:
+        """Initialise."""
+        super().__init__(coordinator, "pier_flood_risk")
+
+    @property
+    def is_on(self) -> bool:
+        """Return true if water is within the margin of the pier deck."""
+        return self.coordinator.data.pier.flood_risk
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Pier details."""
+        pier = self.coordinator.data.pier
+        return {
+            "pier_height": self.coordinator.pier_height_cm,
+            "margin": self.coordinator.pier_margin_cm,
+            "clearance": pier.clearance_cm,
+            "forecast_min_clearance_24h": pier.forecast_min_clearance_cm,
         }

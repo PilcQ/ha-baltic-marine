@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -13,15 +13,18 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfLength
+from homeassistant.const import DEGREE, UnitOfLength, UnitOfSpeed, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import MAX_VESSELS_IN_ATTRIBUTES
-from .coordinator import AisCoordinator, AisData, BalticMarineConfigEntry
+from .const import ATTRIBUTION_FMI, MAX_VESSELS_IN_ATTRIBUTES
+from .coordinator import AisCoordinator, AisData
+from .data import BalticMarineConfigEntry
 from .entity import BalticMarineEntity
 from .geo import compass_point
+from .marine import BoatingCondition
 from .models import Vessel
+from .weather_coordinator import MarineWeather, MarineWeatherCoordinator
 
 PARALLEL_UPDATES = 0
 
@@ -135,17 +138,243 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up sensors."""
-    coordinator = entry.runtime_data
-    async_add_entities(BalticMarineSensor(coordinator, desc) for desc in SENSORS)
+    data = entry.runtime_data
+    entities: list[SensorEntity] = [BalticMarineSensor(data.ais, desc) for desc in SENSORS]
+    entities.extend(
+        MarineWeatherSensor(data.weather, desc)
+        for desc in WEATHER_SENSORS
+        if not desc.requires_pier or data.weather.pier_height_cm is not None
+    )
+    async_add_entities(entities)
 
 
-class BalticMarineSensor(BalticMarineEntity, SensorEntity):
+class BalticMarineSensor(BalticMarineEntity[AisCoordinator], SensorEntity):
     """A Baltic Marine sensor."""
 
     entity_description: BalticMarineSensorDescription
 
     def __init__(
         self, coordinator: AisCoordinator, description: BalticMarineSensorDescription
+    ) -> None:
+        """Initialise."""
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+
+    @property
+    def native_value(self) -> Any:
+        """Return the state."""
+        return self.entity_description.value_fn(self.coordinator, self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return extra attributes."""
+        if self.entity_description.attrs_fn is None:
+            return None
+        return self.entity_description.attrs_fn(self.coordinator, self.coordinator.data)
+
+
+# ---------------------------------------------------------------------------
+# Marine weather (FMI)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, kw_only=True)
+class MarineWeatherSensorDescription(SensorEntityDescription):
+    """Weather sensor description."""
+
+    value_fn: Callable[[MarineWeatherCoordinator, MarineWeather], Any]
+    attrs_fn: Callable[[MarineWeatherCoordinator, MarineWeather], dict[str, Any]] | None = None
+    requires_pier: bool = False
+
+
+def _series_attr(points: list[tuple[datetime, float]], limit: int = 48) -> list[dict[str, Any]]:
+    return [{"datetime": t.isoformat(), "value": v} for t, v in points[:limit]]
+
+
+def _condition_attrs(c: MarineWeatherCoordinator, w: MarineWeather) -> dict[str, Any]:
+    t = c.thresholds
+    return {
+        "reasons": w.condition.reasons,
+        "condition_ahead": w.condition_ahead.condition.value,
+        "reasons_ahead": w.condition_ahead.reasons,
+        "forecast_hours": c.forecast_hours,
+        "wind_speed": w.wind_speed,
+        "wind_gust": w.wind_gust,
+        "wave_height": w.wave_now,
+        "thresholds": {
+            "wind_windy": t.wind_windy,
+            "wind_warning": t.wind_warning,
+            "gust_warning": t.gust_warning,
+            "wave_windy": t.wave_windy,
+            "wave_warning": t.wave_warning,
+        },
+    }
+
+
+def _sea_level_attrs(c: MarineWeatherCoordinator, w: MarineWeather) -> dict[str, Any]:
+    start = datetime.now(UTC) - timedelta(minutes=30)
+    fc_max = w.forecast_max(w.sea_level_forecast, start, 24)
+    attrs: dict[str, Any] = {
+        "reference": "theoretical_mean_water",
+        "observed_at": w.sea_level_time.isoformat() if w.sea_level_time else None,
+        "forecast_max_24h": fc_max[1] if fc_max else None,
+        "forecast_max_24h_at": fc_max[0].isoformat() if fc_max else None,
+        "forecast": _series_attr(w.sea_level_forecast),
+    }
+    if w.sea_level_station:
+        attrs.update(w.sea_level_station.as_dict())
+    if c.pier_height_cm is not None:
+        attrs["pier_height"] = c.pier_height_cm
+    return attrs
+
+
+def _sea_level_max(c: MarineWeatherCoordinator, w: MarineWeather) -> float | None:
+    fc_max = w.forecast_max(w.sea_level_forecast, datetime.now(UTC) - timedelta(minutes=30), 24)
+    return fc_max[1] if fc_max else None
+
+
+def _station_attrs(station_attr: str):
+    def _fn(c: MarineWeatherCoordinator, w: MarineWeather) -> dict[str, Any]:
+        station = getattr(w, station_attr)
+        attrs = station.as_dict() if station else {}
+        if station_attr == "wave_station":
+            attrs.update({"wave_period": w.wave_period, "wave_direction": w.wave_direction})
+        return attrs
+
+    return _fn
+
+
+CONDITION_OPTIONS = [c.value for c in BoatingCondition]
+
+WEATHER_SENSORS: tuple[MarineWeatherSensorDescription, ...] = (
+    MarineWeatherSensorDescription(
+        key="boating_condition",
+        icon="mdi:sail-boat",
+        device_class=SensorDeviceClass.ENUM,
+        options=CONDITION_OPTIONS,
+        value_fn=lambda c, w: w.condition.condition.value,
+        attrs_fn=_condition_attrs,
+    ),
+    MarineWeatherSensorDescription(
+        key="boating_condition_ahead",
+        icon="mdi:weather-windy",
+        device_class=SensorDeviceClass.ENUM,
+        options=CONDITION_OPTIONS,
+        value_fn=lambda c, w: w.condition_ahead.condition.value,
+        attrs_fn=lambda c, w: {
+            "reasons": w.condition_ahead.reasons,
+            "forecast_hours": c.forecast_hours,
+        },
+    ),
+    MarineWeatherSensorDescription(
+        key="sea_level",
+        icon="mdi:waves-arrow-up",
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        suggested_display_precision=0,
+        value_fn=lambda c, w: w.sea_level_cm,
+        attrs_fn=_sea_level_attrs,
+    ),
+    MarineWeatherSensorDescription(
+        key="sea_level_forecast_max",
+        icon="mdi:waves-arrow-up",
+        device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        suggested_display_precision=0,
+        value_fn=_sea_level_max,
+    ),
+    MarineWeatherSensorDescription(
+        key="pier_clearance",
+        icon="mdi:bridge",
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfLength.CENTIMETERS,
+        suggested_display_precision=0,
+        requires_pier=True,
+        value_fn=lambda c, w: (
+            round(w.pier.clearance_cm, 1) if w.pier.clearance_cm is not None else None
+        ),
+        attrs_fn=lambda c, w: {
+            "pier_height": c.pier_height_cm,
+            "forecast_min_clearance_24h": w.pier.forecast_min_clearance_cm,
+        },
+    ),
+    MarineWeatherSensorDescription(
+        key="water_temperature",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda c, w: w.water_temp,
+        attrs_fn=_station_attrs("water_temp_station"),
+    ),
+    MarineWeatherSensorDescription(
+        key="wave_height",
+        icon="mdi:waves",
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfLength.METERS,
+        suggested_display_precision=1,
+        value_fn=lambda c, w: w.wave_height,
+        attrs_fn=_station_attrs("wave_station"),
+    ),
+    MarineWeatherSensorDescription(
+        key="wave_height_forecast",
+        icon="mdi:waves",
+        device_class=SensorDeviceClass.DISTANCE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfLength.METERS,
+        suggested_display_precision=1,
+        value_fn=lambda c, w: next(
+            (v for t, v in w.wave_forecast if t >= datetime.now(UTC) - timedelta(minutes=30)),
+            None,
+        ),
+        attrs_fn=lambda c, w: {"forecast": _series_attr(w.wave_forecast, 24)},
+    ),
+    MarineWeatherSensorDescription(
+        key="wind_speed",
+        device_class=SensorDeviceClass.WIND_SPEED,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfSpeed.METERS_PER_SECOND,
+        # Marine forecasts in the Baltic use m/s
+        suggested_unit_of_measurement=UnitOfSpeed.METERS_PER_SECOND,
+        suggested_display_precision=1,
+        value_fn=lambda c, w: w.wind_speed,
+        attrs_fn=lambda c, w: {"forecast": w.wind_forecast[:24]},
+    ),
+    MarineWeatherSensorDescription(
+        key="wind_gust",
+        device_class=SensorDeviceClass.WIND_SPEED,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfSpeed.METERS_PER_SECOND,
+        # Marine forecasts in the Baltic use m/s
+        suggested_unit_of_measurement=UnitOfSpeed.METERS_PER_SECOND,
+        suggested_display_precision=1,
+        value_fn=lambda c, w: w.wind_gust,
+    ),
+    MarineWeatherSensorDescription(
+        key="wind_direction",
+        device_class=SensorDeviceClass.WIND_DIRECTION,
+        state_class=SensorStateClass.MEASUREMENT_ANGLE,
+        native_unit_of_measurement=DEGREE,
+        suggested_display_precision=0,
+        value_fn=lambda c, w: w.wind_direction,
+        attrs_fn=lambda c, w: {
+            "compass": compass_point(w.wind_direction) if w.wind_direction is not None else None
+        },
+    ),
+)
+
+
+class MarineWeatherSensor(BalticMarineEntity[MarineWeatherCoordinator], SensorEntity):
+    """FMI marine weather sensor."""
+
+    _attr_attribution = ATTRIBUTION_FMI
+    entity_description: MarineWeatherSensorDescription
+
+    def __init__(
+        self, coordinator: MarineWeatherCoordinator, description: MarineWeatherSensorDescription
     ) -> None:
         """Initialise."""
         super().__init__(coordinator, description.key)
