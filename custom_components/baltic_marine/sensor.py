@@ -24,6 +24,7 @@ from .data import BalticMarineConfigEntry
 from .entity import BalticMarineEntity
 from .geo import compass_point
 from .marine import BoatingCondition
+from .markers import marker_url, vessel_direction
 from .models import Vessel
 from .syke_coordinator import NO_OBSERVATIONS, SykeCoordinator, SykeData
 from .weather_coordinator import MarineWeather, MarineWeatherCoordinator
@@ -62,6 +63,8 @@ class BalticMarineSensorDescription(SensorEntityDescription):
 
     value_fn: Callable[[AisCoordinator, AisData], Any]
     attrs_fn: Callable[[AisCoordinator, AisData], dict[str, Any]] | None = None
+    # Vessel shown with a highlighted map marker (entity picture)
+    vessel_fn: Callable[[AisCoordinator, AisData], Vessel | None] | None = None
 
 
 def _list_attrs(coordinator: AisCoordinator, data: AisData) -> dict[str, Any]:
@@ -103,6 +106,7 @@ SENSORS: tuple[BalticMarineSensorDescription, ...] = (
         icon="mdi:ship-wheel",
         value_fn=lambda c, d: d.nearest.name if d.nearest else None,
         attrs_fn=lambda c, d: _vessel_attrs(d.nearest),
+        vessel_fn=lambda c, d: d.nearest,
     ),
     BalticMarineSensorDescription(
         key="nearest_vessel_distance",
@@ -118,12 +122,14 @@ SENSORS: tuple[BalticMarineSensorDescription, ...] = (
         icon="mdi:ferry",
         value_fn=lambda c, d: v.name if (v := d.nearest_moving(c.min_speed)) else None,
         attrs_fn=lambda c, d: _vessel_attrs(d.nearest_moving(c.min_speed)),
+        vessel_fn=lambda c, d: d.nearest_moving(c.min_speed),
     ),
     BalticMarineSensorDescription(
         key="next_passing_vessel",
         icon="mdi:ship-wheel",
         value_fn=lambda c, d: v.name if (v := next_passing(c, d)) else None,
         attrs_fn=lambda c, d: _vessel_attrs(next_passing(c, d)),
+        vessel_fn=next_passing,
     ),
     BalticMarineSensorDescription(
         key="next_passing_time",
@@ -174,6 +180,17 @@ class BalticMarineSensor(BalticMarineEntity[AisCoordinator], SensorEntity):
         if self.entity_description.attrs_fn is None:
             return None
         return self.entity_description.attrs_fn(self.coordinator, self.coordinator.data)
+
+    @property
+    def entity_picture(self) -> str | None:
+        """Highlighted vessel marker, so the map shows a ship instead of initials."""
+        if self.entity_description.vessel_fn is None:
+            return None
+        vessel = self.entity_description.vessel_fn(self.coordinator, self.coordinator.data)
+        if vessel is None:
+            return None
+        direction = vessel_direction(vessel, self.coordinator.min_speed)
+        return marker_url(vessel.category, direction, highlight=True)
 
 
 # ---------------------------------------------------------------------------

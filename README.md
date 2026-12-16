@@ -210,8 +210,15 @@ geo_location_sources:
   - baltic_marine
 entities:
   - zone.home
+  - sensor.<name>_nearest_vessel
+  - sensor.<name>_nearest_moving_vessel
 hours_to_show: 0
 ```
+
+The nearest vessel, nearest moving vessel and next passing vessel sensors show on the map with
+the same ship marker in a **gold ring**, so they stand out from the other vessels.
+
+<p align="center"><img src="docs/map.jpg" alt="Vessels on the Home Assistant map off Hanko" width="640"><br><sub>Vessels off Hanko on the Home Assistant map. Map data © OpenStreetMap contributors</sub></p>
 
 <p align="center"><img src="docs/markers.png" alt="Map markers by ship type" width="560"></p>
 

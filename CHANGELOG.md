@@ -2,6 +2,11 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.3.2
+
+### ⭐ Nearest vessels stand out on the map
+- The nearest vessel, nearest moving vessel and next passing vessel sensors now show on the map as the vessel's own marker with a gold ring (with the direction arrow when moving), instead of letters.
+
 ## 1.3.1
 
 ### 🧭 Direction of travel on the map
