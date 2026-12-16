@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.baltic_marine.const import CONF_SHOW_ON_MAP, DOMAIN
+from custom_components.baltic_marine.markers import marker_url
 from custom_components.baltic_marine.models import ShipCategory
 
 
@@ -31,7 +32,12 @@ async def test_vessels_on_map(hass: HomeAssistant, config_entry, mock_api) -> No
     grace = on_map["Viking Grace"]
     assert float(grace.state) < 2  # distance in km
     assert grace.attributes["unit_of_measurement"] == "km"
-    assert grace.attributes["entity_picture"] == "/baltic_marine/markers/passenger.svg"
+    # Moving: marker with a direction arrow (course rounded to 10 degrees)
+    assert grace.attributes["entity_picture"].startswith("/baltic_marine/marker/passenger/")
+    # Not moving: plain category marker
+    assert (
+        on_map["MMSI 276001000"].attributes["entity_picture"].startswith("/baltic_marine/markers/")
+    )
     assert grace.attributes["category"] == "passenger"
     assert grace.attributes["destination"] == "FI TKU"
     assert grace.attributes["location"] == "Mökki"
@@ -69,3 +75,27 @@ async def test_map_option_off(hass: HomeAssistant, config_entry, mock_api) -> No
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert not _vessels_on_map(hass)
+
+
+async def test_direction_marker_view(
+    hass: HomeAssistant, hass_client, config_entry, mock_api
+) -> None:
+    """Direction markers are served as SVG; bad paths are 404."""
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_client()
+    resp = await client.get("/baltic_marine/marker/tug/90.svg")
+    assert resp.status == 200
+    assert resp.content_type == "image/svg+xml"
+    body = await resp.text()
+    assert "rotate(90 32 32)" in body
+    for bad in ("/baltic_marine/marker/tug/95.svg", "/baltic_marine/marker/whale/90.svg"):
+        assert (await client.get(bad)).status == 404
+
+
+def test_marker_url_rounding() -> None:
+    """Directions are rounded to 10 degrees and wrap at 360."""
+    assert marker_url(ShipCategory.CARGO, None) == "/baltic_marine/markers/cargo.svg"
+    assert marker_url(ShipCategory.CARGO, 44) == "/baltic_marine/marker/cargo/40.svg"
+    assert marker_url(ShipCategory.CARGO, 357) == "/baltic_marine/marker/cargo/0.svg"

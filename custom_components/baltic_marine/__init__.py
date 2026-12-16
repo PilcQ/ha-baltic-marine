@@ -21,6 +21,7 @@ from .api.syke import SykeClient
 from .const import DOMAIN, MARKER_URL
 from .coordinator import AisCoordinator
 from .data import BalticMarineConfigEntry, BalticMarineData
+from .markers import DirectionMarkerView
 from .syke_coordinator import SykeCoordinator
 from .weather_coordinator import MarineWeatherCoordinator
 
@@ -42,6 +43,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             StaticPathConfig(MARKER_URL, str(frontend / "markers"), cache_headers=True),
         ]
     )
+    hass.http.register_view(DirectionMarkerView())
     # Version query busts the browser cache after an update
     add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
     return True
