@@ -218,7 +218,7 @@ def _sea_level_attrs(c: MarineWeatherCoordinator, w: MarineWeather) -> dict[str,
     start = datetime.now(UTC) - timedelta(minutes=30)
     fc_max = w.forecast_max(w.sea_level_forecast, start, 24)
     attrs: dict[str, Any] = {
-        "reference": "theoretical_mean_water",
+        "reference": w.sea_level_datum,
         "observed_at": w.sea_level_time.isoformat() if w.sea_level_time else None,
         "forecast_max_24h": fc_max[1] if fc_max else None,
         "forecast_max_24h_at": fc_max[0].isoformat() if fc_max else None,

@@ -14,7 +14,7 @@
         "data_description": {
           "radius": "Vessels within this distance are tracked.",
           "alert_radius": "Events and the alert binary sensor trigger when a vessel comes this close.",
-          "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference), in cm. Leave empty to skip pier sensors."
+          "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference; EH2000 at Estonian stations), in cm. Leave empty to skip pier sensors."
         }
       }
     },
@@ -49,7 +49,7 @@
           "algae_radius": "Cyanobacteria search radius"
         },
         "data_description": {
-          "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference), in cm. Leave empty to skip pier sensors.",
+          "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference; EH2000 at Estonian stations), in cm. Leave empty to skip pier sensors.",
           "pier_margin": "Pier flood risk turns on when the water comes this close to the deck (now or within 24 h)."
         }
       }

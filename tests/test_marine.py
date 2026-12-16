@@ -14,7 +14,7 @@ from custom_components.baltic_marine.marine import (
     pier_status,
 )
 
-from .conftest import MAREOGRAPH, WAVES, WFS, mock_fmi, mock_smhi
+from .conftest import MAREOGRAPH, WAVES, WFS, mock_fmi, mock_ilmateenistus, mock_smhi
 
 
 @pytest.mark.parametrize(
@@ -124,6 +124,7 @@ async def test_partial_fmi_failure(hass: HomeAssistant, config_entry, aioclient_
     aioclient_mock.get(f"{BASE}/vessels/265000000", status=404)
     mock_fmi(aioclient_mock, **{"fmi::forecast::wam::point::simple": 400})
     mock_smhi(aioclient_mock, status=503)
+    mock_ilmateenistus(aioclient_mock, status=503)
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()

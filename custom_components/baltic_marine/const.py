@@ -59,7 +59,10 @@ EVENT_VESSEL_LEFT_ALERT_ZONE: Final = f"{DOMAIN}_vessel_left_alert_zone"
 MAX_VESSELS_IN_ATTRIBUTES: Final = 25
 
 ATTRIBUTION: Final = "Vessel data: Fintraffic / digitraffic.fi, licence CC 4.0 BY"
-ATTRIBUTION_FMI: Final = "Weather and sea data: Finnish Meteorological Institute, CC BY 4.0"
+ATTRIBUTION_FMI: Final = (
+    "Weather and sea data: Finnish Meteorological Institute (CC BY 4.0), "
+    "SMHI (CC BY 4.0), Estonian Environment Agency"
+)
 ATTRIBUTION_SYKE: Final = "Water data: Finnish Environment Institute SYKE, CC BY 4.0"
 
 # Area where Fintraffic's AIS network (Digitraffic) sees vessels, plus Finnish
