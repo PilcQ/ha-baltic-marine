@@ -3,7 +3,9 @@
 
 <p align="center">
   <b>A marine situational picture for your cottage, pier or boat.</b><br>
-  Live AIS ship traffic, marine weather, sea level and water quality in one integration and one dashboard card.
+  Live AIS ship traffic, marine weather, sea level and water quality in one integration and one dashboard card.<br>
+  Works in Finland (coast, archipelago and lakes), Åland, the Gulf of Finland including the Estonian north coast,
+  and the Gulf of Bothnia including the Swedish coast: the area covered by Fintraffic's AIS receivers.
 </p>
 
 <div align="center">
