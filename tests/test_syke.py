@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.baltic_marine.api.syke import AlgaeLevel, parse_algae
 from custom_components.baltic_marine.geo import tm35fin_to_wgs84
 
-from .conftest import BASE, algae_records, load, mock_fmi, mock_smhi, mock_syke
+from .conftest import BASE, algae_records, load, mock_fmi, mock_ilmateenistus, mock_smhi, mock_syke
 
 
 def test_tm35fin() -> None:
@@ -34,6 +34,7 @@ async def _setup(hass, config_entry, aioclient_mock, **syke) -> None:
     aioclient_mock.get(f"{BASE}/vessels/265000000", status=404)
     mock_fmi(aioclient_mock)
     mock_smhi(aioclient_mock)
+    mock_ilmateenistus(aioclient_mock)
     mock_syke(aioclient_mock, **syke)
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
@@ -72,6 +73,7 @@ async def test_syke_down_does_not_block(hass: HomeAssistant, config_entry, aiocl
     aioclient_mock.get(f"{BASE}/vessels/265000000", status=404)
     mock_fmi(aioclient_mock)
     mock_smhi(aioclient_mock)
+    mock_ilmateenistus(aioclient_mock)
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()

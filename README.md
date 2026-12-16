@@ -39,7 +39,7 @@ Baltic Marine covers **Finland (Suomi)** and the area of Fintraffic's AIS networ
 
 - 🇫🇮 the whole Finnish coast, archipelago and inland lakes
 - 🇦🇽 Åland and the Åland Sea
-- 🌊 the Gulf of Finland, including the Estonian north coast
+- 🌊 the Gulf of Finland, including the Estonian north coast (sea level and water temperature from Estonian Environment Agency stations)
 - 🌊 the Gulf of Bothnia, including the Swedish east coast (sea level, water temperature and waves from SMHI stations)
 
 Setup checks that your location is inside this area. Other Baltic countries are on the
@@ -85,7 +85,7 @@ Home Assistant.
 | Location | HA home | Pick the spot on the map, e.g. your pier. |
 | Search radius | 10 km | Vessels inside this radius are tracked (max 100 km). |
 | Alert radius | 2 km | Triggers the alert binary sensor and events. |
-| Pier height | *(empty)* | Pier deck height in **cm above theoretical mean water** (FMI's sea level reference). Leave empty to skip the pier sensors. |
+| Pier height | *(empty)* | Pier deck height in **cm above theoretical mean water** (FMI's sea level reference). On the Estonian coast, where the nearest station reports vs. **EH2000**, give the height vs. EH2000. Leave empty to skip the pier sensors. |
 
 More options under **Configure**:
 
@@ -147,7 +147,7 @@ Event data contains `name`, `mmsi`, `category`, `speed_kn`, `destination`, `dist
 | --- | --- |
 | `sensor.<name>_boating_condition` | **Good / Windy / Warning** right now. Attributes: `reasons` (e.g. `wind_fresh`, `waves_high`), the inputs used and the thresholds. |
 | `sensor.<name>_boating_condition_ahead` | Worst condition in the look-ahead window (default 6 h). |
-| `sensor.<name>_sea_level` | Sea level (cm vs. theoretical mean water) from the nearest FMI mareograph, with a 48 h forecast in the `forecast` attribute. |
+| `sensor.<name>_sea_level` | Sea level (cm vs. theoretical mean water, or EH2000 at Estonian stations: see the `reference` attribute) from the nearest mareograph, with a 48 h forecast in the `forecast` attribute. |
 | `sensor.<name>_sea_level_forecast_max` | Highest forecast sea level in the next 24 h. |
 | `sensor.<name>_pier_clearance` | How many cm the pier deck is above the water *(when pier height is set)*. |
 | `binary_sensor.<name>_pier_flood_risk` | On when the water is, or is forecast to be, within the margin (default 10 cm) of the pier deck *(when pier height is set)*. |
@@ -156,8 +156,10 @@ Event data contains `name`, `mmsi`, `category`, `speed_kn`, `destination`, `dist
 | `sensor.<name>_wave_height_forecast` | WAM wave forecast at your location (sea points only). |
 | `sensor.<name>_wind_speed`, `_wind_gust`, `_wind_direction` | FMI Harmonie forecast for the current hour; hourly forecast in attributes. |
 
-The nearest station is picked automatically from its coordinates, across FMI (Finland) and
-SMHI (Sweden), so nothing has to be configured per station. The `source` and `station`
+The nearest station is picked automatically from its coordinates, across FMI (Finland),
+SMHI (Sweden) and the Estonian Environment Agency, so nothing has to be configured per station.
+Estonian stations report sea level vs. EH2000, so they are used only when clearly closer than any
+mean-water station, and the 24 h pier forecast is then left out to avoid mixing the two references. The `source` and `station`
 attributes tell which one is used.
 
 ### Water quality (SYKE)
@@ -253,13 +255,14 @@ automation:
 | [Fintraffic Digitraffic Marine](https://www.digitraffic.fi/en/marine-traffic/) | AIS vessel positions and metadata | CC 4.0 BY |
 | [Finnish Environment Institute SYKE](https://www.syke.fi/en-US/Open_information/Open_web_services/Environmental_data_API) | Cyanobacteria observations (vesi.fi / Järviwiki), surface water temperature | CC BY 4.0 |
 | [SMHI open data](https://opendata.smhi.se/apidocs/ocobs/) | Swedish coastal stations: sea level (vs. mean water), water temperature, wave height | CC BY 4.0 |
+| [Estonian Environment Agency (Ilmateenistus)](https://www.ilmateenistus.ee/ilma_andmed/xml/observations.php) | Estonian coastal stations: sea level (vs. EH2000), water temperature | Open data, attribution: Keskkonnaagentuur |
 | [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) | Sea level (mareographs and forecast), wave buoys, WAM wave forecast, Harmonie wind forecast, water temperature | CC BY 4.0 |
 
 AIS coverage comes from Fintraffic's Finnish receiver network: the Gulf of Finland, the
 Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Proper.
 
 > [!IMPORTANT]
-> This integration is not affiliated with Fintraffic, FMI or SYKE, and it is **not a navigation
+> This integration is not affiliated with Fintraffic, FMI, SYKE, SMHI or the Estonian Environment Agency, and it is **not a navigation
 > aid**. Always check the official [FMI marine forecast and warnings](https://en.ilmatieteenlaitos.fi/marine-weather-online)
 > before heading out.
 
@@ -270,7 +273,8 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 - [x] 0.3: SYKE water temperature and cyanobacteria situation, Marine Hub dashboard card
 - [x] 1.0: First public release
 - [x] 1.1: Coverage check for the Digitraffic area, Swedish Gulf of Bothnia stations (SMHI)
-- [ ] Next: Estonia, then the rest of the Baltic (Sweden south, Germany, Denmark, Poland)
+- [x] 1.2: Estonian north coast stations (sea level, water temperature)
+- [ ] Next: the rest of the Baltic (Sweden south, Estonia west coast, Latvia, Germany, Denmark, Poland)
 
 <details>
 <summary><b>🛠️ Development</b></summary>

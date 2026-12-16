@@ -52,6 +52,7 @@ def mock_api(aioclient_mock):
     mock_fmi(aioclient_mock)
     mock_syke(aioclient_mock)
     mock_smhi(aioclient_mock)
+    mock_ilmateenistus(aioclient_mock)
     return aioclient_mock
 
 
@@ -249,3 +250,35 @@ def mock_smhi(aioclient_mock, status: int | None = None) -> None:
             aioclient_mock.get(url, status=status)
         else:
             aioclient_mock.get(url, json=smhi_station_set(value))
+
+
+ILMATEENISTUS = "https://www.ilmateenistus.ee/ilma_andmed/xml/observations.php"
+
+
+def ilmateenistus_xml(ago_h: float = 0.5) -> str:
+    """Ilmateenistus observations.php with a sea, an inland and a weather station."""
+    ts = int((datetime.now(UTC) - timedelta(hours=ago_h)).timestamp())
+    empty = "".join(
+        f"<{t}></{t}>" for t in ("phenomenon", "visibility", "precipitations", "uvindex")
+    )
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<observations timestamp="{ts}">
+<station><name>Pirita</name><wmocode>86094</wmocode><longitude>24.8207555</longitude>
+<latitude>59.4688416</latitude>{empty}<airtemperature>2.3</airtemperature>
+<waterlevel></waterlevel><waterlevel_eh2000>17</waterlevel_eh2000>
+<watertemperature>3.9</watertemperature></station>
+<station><name>Tartu</name><wmocode></wmocode><longitude>26.7262</longitude>
+<latitude>58.38</latitude>{empty}<waterlevel_eh2000>3100</waterlevel_eh2000>
+<watertemperature>1.1</watertemperature></station>
+<station><name>Tallinn-Harku</name><wmocode>26038</wmocode><longitude>24.6025</longitude>
+<latitude>59.3980</latitude>{empty}<airtemperature>1.0</airtemperature>
+<waterlevel_eh2000></waterlevel_eh2000><watertemperature></watertemperature></station>
+</observations>"""
+
+
+def mock_ilmateenistus(aioclient_mock, status: int | None = None) -> None:
+    """Register the Ilmateenistus observations feed."""
+    if status:
+        aioclient_mock.get(ILMATEENISTUS, status=status)
+    else:
+        aioclient_mock.get(ILMATEENISTUS, text=ilmateenistus_xml())

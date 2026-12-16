@@ -14,7 +14,7 @@
         "data_description": {
           "radius": "Tämän etäisyyden sisällä olevia aluksia seurataan.",
           "alert_radius": "Tapahtumat ja hälytysanturi laukeavat, kun alus tulee näin lähelle.",
-          "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata."
+          "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso; Viron asemilla EH2000) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata."
         }
       }
     },
@@ -49,7 +49,7 @@
           "algae_radius": "Sinilevähavaintojen hakusäde"
         },
         "data_description": {
-          "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata.",
+          "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso; Viron asemilla EH2000) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata.",
           "pier_margin": "Tulvariski-anturi syttyy, kun vesi on näin lähellä laiturin kantta (nyt tai 24 h sisällä)."
         }
       }

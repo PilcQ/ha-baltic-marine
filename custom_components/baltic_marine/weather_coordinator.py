@@ -30,6 +30,12 @@ from .api.fmi import (
     Series,
     nearest,
 )
+from .api.ilmateenistus import (
+    DATUM_EH2000,
+    P_SEA_LEVEL_EH2000_MM,
+    IlmateenistusClient,
+    IlmateenistusError,
+)
 from .api.smhi import SmhiClient, SmhiError
 from .const import (
     CONF_FORECAST_HOURS,
@@ -62,6 +68,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+DATUM_MEAN_WATER = "theoretical_mean_water"
+EXTRA_SOURCES = ("smhi", "ilmateenistus")
+
 
 @dataclass(slots=True)
 class Station:
@@ -88,8 +97,9 @@ class Station:
 class MarineWeather:
     """Snapshot of marine weather at the location."""
 
-    # Sea level (cm vs. theoretical mean water)
+    # Sea level (cm vs. theoretical mean water, or EH2000 at Estonian stations)
     sea_level_cm: float | None = None
+    sea_level_datum: str = DATUM_MEAN_WATER
     sea_level_time: datetime | None = None
     sea_level_station: Station | None = None
     sea_level_forecast: list[tuple[datetime, float]] = field(default_factory=list)
@@ -150,6 +160,7 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         entry: BalticMarineConfigEntry,
         client: FmiClient,
         smhi: SmhiClient | None = None,
+        ilmateenistus: IlmateenistusClient | None = None,
     ) -> None:
         """Initialise."""
         super().__init__(
@@ -162,6 +173,7 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         opts = {**entry.data, **entry.options}
         self.client = client
         self.smhi = smhi
+        self.ilmateenistus = ilmateenistus
         self.latitude: float = opts[CONF_LATITUDE]
         self.longitude: float = opts[CONF_LONGITUDE]
         pier = opts.get(CONF_PIER_HEIGHT)
@@ -188,28 +200,31 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         }
         if self.smhi is not None:
             calls["smhi"] = self.smhi.async_observations()
+        if self.ilmateenistus is not None:
+            calls["ilmateenistus"] = self.ilmateenistus.async_observations()
         results = await asyncio.gather(*calls.values(), return_exceptions=True)
         data: dict[str, list[Series]] = {}
         errors: list[str] = []
         for key, result in zip(calls, results, strict=True):
-            if isinstance(result, (FmiError, SmhiError)):
-                _LOGGER.debug("FMI %s failed: %s", key, result)
+            if isinstance(result, (FmiError, SmhiError, IlmateenistusError)):
+                _LOGGER.debug("%s failed: %s", key, result)
                 errors.append(key)
             elif isinstance(result, BaseException):
                 raise result
             else:
                 data[key] = result
-        if not any(k != "smhi" for k in data):
+        if not any(k not in EXTRA_SOURCES for k in data):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
                 translation_key="update_failed",
                 translation_placeholders={"error": "FMI: all requests failed"},
             )
         weather = MarineWeather(errors=errors)
-        # Swedish stations are normalised to FMI parameters, so the nearest
-        # station is chosen across both countries.
+        # Swedish and Estonian stations are normalised to FMI parameters, so
+        # the nearest station is chosen across all countries.
         smhi = data.get("smhi", [])
-        self._apply_mareograph(weather, data.get("mareograph", []) + smhi)
+        estonia = data.get("ilmateenistus", [])
+        self._apply_mareograph(weather, data.get("mareograph", []) + smhi + estonia)
         self._apply_waves(weather, data.get("waves", []) + smhi)
         self._apply_forecasts(weather, data)
         self._derive(weather)
@@ -222,6 +237,20 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             ts, mm = s.latest(P_SEA_LEVEL_MM)
             w.sea_level_cm = round(mm / 10, 1)
             w.sea_level_time = ts
+            w.sea_level_station = Station(s.latitude, s.longitude, dist, s.name, s.source)
+        # Estonian stations report vs. EH2000; use one only if it is clearly
+        # closer than any mean-water station, and say so.
+        ee = nearest(series, self.latitude, self.longitude, P_SEA_LEVEL_EH2000_MM)
+        if (
+            ee
+            and ee[1] <= MAX_MAREOGRAPH_DISTANCE_KM
+            and (w.sea_level_station is None or ee[1] < w.sea_level_station.distance_km / 2)
+        ):
+            s, dist = ee
+            ts, mm = s.latest(P_SEA_LEVEL_EH2000_MM)
+            w.sea_level_cm = round(mm / 10, 1)
+            w.sea_level_time = ts
+            w.sea_level_datum = DATUM_EH2000
             w.sea_level_station = Station(s.latitude, s.longitude, dist, s.name, s.source)
         temp = nearest(series, self.latitude, self.longitude, P_WATER_TEMP_MAREO)
         if temp:
@@ -305,6 +334,7 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         w.pier = pier_status(
             self.pier_height_cm,
             w.sea_level_cm,
-            fc_max[1] if fc_max else None,
+            # FMI forecasts are vs. mean water; don't mix them with EH2000
+            fc_max[1] if fc_max and w.sea_level_datum == DATUM_MEAN_WATER else None,
             self.pier_margin_cm,
         )
