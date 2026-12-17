@@ -136,10 +136,10 @@
         }
       },
       "sea_level": {
-        "name": "Sea level"
+        "name": "Water level"
       },
       "sea_level_forecast_max": {
-        "name": "Sea level forecast max"
+        "name": "Water level forecast max"
       },
       "pier_clearance": {
         "name": "Pier clearance"

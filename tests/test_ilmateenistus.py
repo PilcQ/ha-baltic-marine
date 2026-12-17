@@ -61,7 +61,7 @@ async def test_estonian_station_used_on_north_coast(hass: HomeAssistant, mock_ap
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    sea = hass.states.get("sensor.tallinn_sea_level")
+    sea = hass.states.get("sensor.tallinn_water_level")
     assert float(sea.state) == 17.0
     assert sea.attributes["source"] == "Ilmateenistus"
     assert sea.attributes["station"] == "Pirita"
@@ -75,6 +75,6 @@ async def test_finnish_home_keeps_fmi(hass: HomeAssistant, mock_api, config_entr
     config_entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
-    sea = hass.states.get("sensor.mokki_sea_level")
+    sea = hass.states.get("sensor.mokki_water_level")
     assert sea.attributes["source"] == "FMI"
     assert sea.attributes["reference"] == "theoretical_mean_water"

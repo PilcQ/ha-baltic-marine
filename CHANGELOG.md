@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.3.3
+
+### 💧 "Water level" instead of "Sea level"
+- The sensors and the card now say **Water level** (fi: *Vedenkorkeus*), as the integration is also used by lakes.
+- Existing installations keep their entity IDs (`sensor.<name>_sea_level…`), so automations and dashboards keep working. New installations get `sensor.<name>_water_level…`.
+
 ## 1.3.2
 
 ### ⭐ Nearest vessels stand out on the map
