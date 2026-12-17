@@ -322,7 +322,15 @@ class BalticMarineCard extends HTMLElement {
     const wd = this._st(entities, "wind_direction");
     const wave = this._st(entities, "wave_height_forecast");
     const waveObs = this._st(entities, "wave_height");
-    const water = this._st(entities, "water_temperature") || this._st(entities, "surface_water_temperature");
+    // By a lake there is no sea temperature, so use the SYKE station's if it has one
+    const hasValue = (key) => Number.isFinite(parseFloat(this._st(entities, key)?.state));
+    const waterKey =
+      !hasValue("water_temperature") && hasValue("surface_water_temperature")
+        ? "surface_water_temperature"
+        : entities.water_temperature
+          ? "water_temperature"
+          : "surface_water_temperature";
+    const water = this._st(entities, waterKey);
     const windForecast = ws?.attributes?.forecast || [];
     const air = windForecast[0]?.temperature;
     const waveVal = wave && wave.state !== "unknown" && wave.state !== "unavailable" ? wave : waveObs;
@@ -343,7 +351,7 @@ class BalticMarineCard extends HTMLElement {
           <div class="value">${num(waveVal?.state)} <span class="unit">m</span></div>
           <div class="sub">${this._sparkline((wave?.attributes?.forecast || []).map((p) => p.value).slice(0, 12), "wind")}</div>
         </div>
-        <div class="tile" data-entity="${esc(entities.water_temperature || entities.surface_water_temperature || "")}">
+        <div class="tile" data-entity="${esc(entities[waterKey] || "")}">
           <div class="label">${esc(this._t("water"))}</div>
           <div class="value">${num(water?.state)} <span class="unit">°C</span></div>
           <div class="sub">${esc(this._t("air"))} ${num(air)} °C</div>

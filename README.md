@@ -156,7 +156,7 @@ Event data contains `name`, `mmsi`, `category`, `speed_kn`, `destination`, `dist
 
 | Entity | Description |
 | --- | --- |
-| `sensor.<name>_boating_condition` | **Good / Windy / Warning** right now. Attributes: `reasons` (e.g. `wind_fresh`, `waves_high`), the inputs used and the thresholds. |
+| `sensor.<name>_boating_condition` | **Good / Windy / Warning** right now (by a lake from the wind only). Attributes: `reasons` (e.g. `wind_fresh`, `waves_high`), the inputs used and the thresholds. |
 | `sensor.<name>_boating_condition_ahead` | Worst condition in the look-ahead window (default 6 h). |
 | `sensor.<name>_water_level` | **Sea:** water level (cm vs. theoretical mean water, or EH2000 at Estonian stations: see the `reference` attribute) from the nearest mareograph, with a 48 h forecast in the `forecast` attribute. **Lake:** the lake's level from the nearest SYKE station in cm N2000 (shown in metres on the card), with `lake`, `change_24h_cm`, `change_7d_cm` and a daily `history`. The `water_body` attribute tells which one is used. |
 | `sensor.<name>_water_level_forecast_max` | Highest forecast water level in the next 24 h. |
@@ -177,6 +177,8 @@ sea gauge), the water level comes from SYKE's lake station instead, converted to
 are daily values, so they update once a day. Set **Configure → Water body** to *Lake* or *Sea* if
 the automatic choice is wrong; with *Lake*, stations up to 60 km away are used. For the pier sensors
 on a lake, give the pier height in **cm N2000** (e.g. 12300 = 123.00 m).
+Waves and water temperature of the sea are not shown by a lake, and the boating condition is based on
+the wind only. If no station describes the spot, the values are unknown.
 
 Estonian stations report sea level vs. EH2000, so they are used only when clearly closer than any
 mean-water station, and the 24 h pier forecast is then left out to avoid mixing the two references. The `source` and `station`

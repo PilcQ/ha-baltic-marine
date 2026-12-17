@@ -49,6 +49,8 @@ def test_pier_status() -> None:
     assert status.forecast_min_clearance_cm == 5
     assert status.flood_risk is True
     assert pier_status(80, 20, 30).flood_risk is False
+    assert pier_status(80, None, None).flood_risk is None
+    assert pier_status(80, None, 75).flood_risk is True
 
 
 def test_parse_simple_and_nearest() -> None:
