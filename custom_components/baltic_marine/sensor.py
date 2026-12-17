@@ -253,7 +253,7 @@ def _sea_level_attrs(c: MarineWeatherCoordinator, w: MarineWeather) -> dict[str,
                 "history": _series_attr(w.lake.history),
             }
         )
-    if c.pier_height_cm is not None:
+    if c.pier_height_cm is not None and not w.pier_needs_measuring:
         attrs["pier_height"] = c.pier_height_cm
     return attrs
 
@@ -327,6 +327,7 @@ WEATHER_SENSORS: tuple[MarineWeatherSensorDescription, ...] = (
         ),
         attrs_fn=lambda c, w: {
             "pier_height": c.pier_height_cm,
+            "needs_measuring": w.pier_needs_measuring,
             "forecast_min_clearance_24h": w.pier.forecast_min_clearance_cm,
         },
     ),

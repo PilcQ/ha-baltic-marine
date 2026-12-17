@@ -8,9 +8,11 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_PIER_REFERENCE
 from .data import BalticMarineConfigEntry
 
-TO_REDACT = {CONF_LATITUDE, CONF_LONGITUDE}
+# The pier reference can name the lake
+TO_REDACT = {CONF_LATITUDE, CONF_LONGITUDE, CONF_PIER_REFERENCE}
 
 
 async def async_get_config_entry_diagnostics(
@@ -31,6 +33,8 @@ async def async_get_config_entry_diagnostics(
         "alert_zone_count": len(data.alert_zone) if data else None,
         "weather": {
             "errors": weather.errors if weather else None,
+            "water_body": weather.water_body if weather else None,
+            "pier_needs_measuring": weather.pier_needs_measuring if weather else None,
             "sea_level_cm": weather.sea_level_cm if weather else None,
             "wave_height": weather.wave_height if weather else None,
             "wind_speed": weather.wind_speed if weather else None,

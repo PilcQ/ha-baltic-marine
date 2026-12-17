@@ -9,33 +9,36 @@
           "location": "Location",
           "radius": "Search radius",
           "alert_radius": "Alert radius",
-          "pier_height": "Pier height"
+          "pier_above_water": "Pier deck above the water now"
         },
         "data_description": {
           "name": "Shown as the device name.",
           "location": "Drag the marker to the spot to watch.",
           "radius": "Vessels within this distance are tracked.",
           "alert_radius": "Events and the alert binary sensor trigger when a vessel comes this close.",
-          "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference; EH2000 at Estonian stations), in cm. Leave empty to skip pier sensors."
+          "pier_above_water": "Measure from the water to the top of the deck, in cm. The water level of this moment is added for you. Leave empty if you don't follow a pier."
         }
       },
       "reconfigure": {
         "title": "Change the location",
-        "description": "Move this location to another spot. The entity IDs stay the same, so automations and dashboards keep working. The radii and the pier height are under **Configure**: check the pier height after a move.",
+        "description": "Move this location to another spot. The entity IDs stay the same, so automations and dashboards keep working. If the pier changes too, measure how high its deck is above the water.",
         "data": {
           "name": "Name",
-          "location": "Location"
+          "location": "Location",
+          "pier_above_water": "Pier deck above the water now"
         },
         "data_description": {
           "name": "Shown as the device name.",
-          "location": "Drag the marker to the spot to watch."
+          "location": "Drag the marker to the spot to watch.",
+          "pier_above_water": "Fill in only if the pier has changed. Measure from the water to the top of the deck, in cm."
         }
       }
     },
     "error": {
       "cannot_connect": "Could not reach Digitraffic. Try again later.",
       "alert_radius_too_large": "Alert radius must not exceed the search radius.",
-      "outside_coverage": "This location is outside the supported area. Baltic Marine currently covers Finland and the area of Fintraffic's AIS network: the Gulf of Finland, the Archipelago Sea, Åland and the Gulf of Bothnia."
+      "outside_coverage": "This location is outside the supported area. Baltic Marine currently covers Finland and the area of Fintraffic's AIS network: the Gulf of Finland, the Archipelago Sea, Åland and the Gulf of Bothnia.",
+      "no_water_level": "The water level is not available for this spot right now, so the pier height can't be calculated. Try again later or leave this empty."
     },
     "abort": {
       "already_configured": "This location is already configured.",
@@ -53,7 +56,8 @@
           "max_age": "Ignore positions older than",
           "min_speed": "Minimum speed for a moving vessel",
           "ship_categories": "Only these ship types (empty = all)",
-          "pier_height": "Pier height",
+          "pier_above_water": "Pier deck above the water now",
+          "pier_height": "Pier height, exact (optional)",
           "pier_margin": "Pier flood warning margin",
           "forecast_hours": "Look-ahead for boating condition",
           "wind_windy": "Wind: windy from",
@@ -66,7 +70,8 @@
           "water_body": "Water body"
         },
         "data_description": {
-          "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference; EH2000 at Estonian stations), in cm. Leave empty to skip pier sensors.",
+          "pier_above_water": "Easiest: measure from the water to the top of the deck, in cm, and the height is calculated for you. Leave empty to keep the current height.",
+          "pier_height": "Filled in from the measurement. Change it only if you know the exact height against the reference of the water level: theoretical mean water by the sea (EH2000 at Estonian stations), N2000 by a lake. Clear it to remove the pier sensors.",
           "pier_margin": "Pier flood risk turns on when the water comes this close to the deck (now or within 24 h).",
           "show_on_map": "Adds each vessel in the search radius to the Home Assistant map (map card: geo_location_sources: baltic_marine).",
           "water_body": "Auto picks a lake station when your location is by a lake (SYKE lake water level, N2000), otherwise the nearest sea gauge."
@@ -75,7 +80,9 @@
     },
     "error": {
       "alert_radius_too_large": "Alert radius must not exceed the search radius.",
-      "thresholds_order": "The 'windy' limits must be lower than the 'warning' limits."
+      "thresholds_order": "The 'windy' limits must be lower than the 'warning' limits.",
+      "no_water_level": "The water level is not available for this spot right now, so the pier height can't be calculated. Try again later or leave this empty.",
+      "measure_again": "The sea and lakes have different zero points. Measure the pier again: how many cm is the deck above the water now?"
     }
   },
   "selector": {
@@ -204,6 +211,12 @@
   "exceptions": {
     "update_failed": {
       "message": "Error fetching vessel data: {error}"
+    }
+  },
+  "issues": {
+    "pier_needs_measuring": {
+      "title": "Measure the pier of {name} again",
+      "description": "The saved pier height of {name} can't be compared with the water level that is used now, for example because the location now uses a lake station instead of a sea gauge. The pier sensors are unknown until you measure again.\n\nMeasure from the water to the top of the deck. Then open **Settings > Devices & services > Baltic Marine**, pick **Configure** at {name} and fill in **Pier deck above the water now**."
     }
   }
 }

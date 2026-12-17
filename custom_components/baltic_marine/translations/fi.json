@@ -9,33 +9,36 @@
           "location": "Sijainti",
           "radius": "Hakusäde",
           "alert_radius": "Hälytyssäde",
-          "pier_height": "Laiturin korkeus"
+          "pier_above_water": "Laiturin kansi vedenpinnan yläpuolella nyt"
         },
         "data_description": {
           "name": "Näkyy laitteen nimenä.",
           "location": "Siirrä merkki seurattavaan paikkaan.",
           "radius": "Tämän etäisyyden sisällä olevia aluksia seurataan.",
           "alert_radius": "Tapahtumat ja hälytysanturi laukeavat, kun alus tulee näin lähelle.",
-          "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso; Viron asemilla EH2000) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata."
+          "pier_above_water": "Mittaa vedenpinnasta laiturin kannen yläreunaan senttimetreinä. Tämänhetkinen vedenkorkeus lasketaan mukaan puolestasi. Jätä tyhjäksi, jos laituria ei seurata."
         }
       },
       "reconfigure": {
         "title": "Vaihda sijainti",
-        "description": "Siirrä tämä sijainti toiseen paikkaan. Entiteettien tunnukset säilyvät, joten automaatiot ja kojelaudat toimivat edelleen. Säteet ja laiturin korkeus ovat kohdassa **Määrittele**: tarkista laiturin korkeus siirron jälkeen.",
+        "description": "Siirrä tämä sijainti toiseen paikkaan. Entiteettien tunnukset säilyvät, joten automaatiot ja kojelaudat toimivat edelleen. Jos laiturikin vaihtuu, mittaa, kuinka korkealla sen kansi on vedenpinnasta.",
         "data": {
           "name": "Nimi",
-          "location": "Sijainti"
+          "location": "Sijainti",
+          "pier_above_water": "Laiturin kansi vedenpinnan yläpuolella nyt"
         },
         "data_description": {
           "name": "Näkyy laitteen nimenä.",
-          "location": "Siirrä merkki seurattavaan paikkaan."
+          "location": "Siirrä merkki seurattavaan paikkaan.",
+          "pier_above_water": "Täytä vain, jos laituri vaihtuu. Mittaa vedenpinnasta laiturin kannen yläreunaan senttimetreinä."
         }
       }
     },
     "error": {
       "cannot_connect": "Digitraffic ei vastaa. Yritä myöhemmin uudelleen.",
       "alert_radius_too_large": "Hälytyssäde ei voi olla hakusädettä suurempi.",
-      "outside_coverage": "Sijainti on palvelun kattavuusalueen ulkopuolella. Baltic Marine tukee toistaiseksi Suomea ja Fintrafficin AIS-verkon aluetta: Suomenlahti, Saaristomeri, Ahvenanmaa ja Pohjanlahti."
+      "outside_coverage": "Sijainti on palvelun kattavuusalueen ulkopuolella. Baltic Marine tukee toistaiseksi Suomea ja Fintrafficin AIS-verkon aluetta: Suomenlahti, Saaristomeri, Ahvenanmaa ja Pohjanlahti.",
+      "no_water_level": "Tämän paikan vedenkorkeutta ei saada juuri nyt, joten laiturin korkeutta ei voi laskea. Yritä myöhemmin uudelleen tai jätä kenttä tyhjäksi."
     },
     "abort": {
       "already_configured": "Tämä sijainti on jo määritetty.",
@@ -53,7 +56,8 @@
           "max_age": "Ohita sijainnit, jotka ovat vanhempia kuin",
           "min_speed": "Liikkuvan aluksen vähimmäisnopeus",
           "ship_categories": "Vain nämä alustyypit (tyhjä = kaikki)",
-          "pier_height": "Laiturin korkeus",
+          "pier_above_water": "Laiturin kansi vedenpinnan yläpuolella nyt",
+          "pier_height": "Laiturin tarkka korkeus (valinnainen)",
           "pier_margin": "Laiturin tulvavaroituksen marginaali",
           "forecast_hours": "Veneilykelin ennusteikkuna",
           "wind_windy": "Tuuli: tuulinen alkaen",
@@ -66,7 +70,8 @@
           "water_body": "Vesistö"
         },
         "data_description": {
-          "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso; Viron asemilla EH2000) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata.",
+          "pier_above_water": "Helpoin tapa: mittaa vedenpinnasta laiturin kannen yläreunaan senttimetreinä, niin korkeus lasketaan puolestasi. Jätä tyhjäksi, jos nykyinen korkeus säilyy.",
+          "pier_height": "Täyttyy mittauksesta. Muuta vain, jos tiedät tarkan korkeuden vedenkorkeuden vertailutasosta: merellä teoreettinen keskivesi (Viron asemilla EH2000), järvellä N2000. Tyhjennä, jos haluat poistaa laiturisensorit.",
           "pier_margin": "Tulvariski-anturi syttyy, kun vesi on näin lähellä laiturin kantta (nyt tai 24 h sisällä).",
           "show_on_map": "Lisää hakusäteen alukset Home Assistantin kartalle (karttakortti: geo_location_sources: baltic_marine).",
           "water_body": "Automaattinen valitsee järviaseman, kun paikka on järven rannalla (SYKEn järven vedenkorkeus, N2000), muuten lähimmän meren mareografin."
@@ -75,7 +80,9 @@
     },
     "error": {
       "alert_radius_too_large": "Hälytyssäde ei voi olla hakusädettä suurempi.",
-      "thresholds_order": "Tuulinen-rajojen on oltava varoitusrajoja pienempiä."
+      "thresholds_order": "Tuulinen-rajojen on oltava varoitusrajoja pienempiä.",
+      "no_water_level": "Tämän paikan vedenkorkeutta ei saada juuri nyt, joten laiturin korkeutta ei voi laskea. Yritä myöhemmin uudelleen tai jätä kenttä tyhjäksi.",
+      "measure_again": "Merellä ja järvillä on eri nollataso. Mittaa laituri uudelleen: montako senttiä kansi on nyt vedenpinnan yläpuolella?"
     }
   },
   "selector": {
@@ -204,6 +211,12 @@
   "exceptions": {
     "update_failed": {
       "message": "Virhe alusdatan haussa: {error}"
+    }
+  },
+  "issues": {
+    "pier_needs_measuring": {
+      "title": "Mittaa paikan {name} laituri uudelleen",
+      "description": "Paikan {name} tallennettua laiturin korkeutta ei voi verrata nyt käytettävään vedenkorkeuteen. Syynä voi olla esimerkiksi se, että paikka käyttää nyt järviasemaa meriaseman sijaan. Laiturisensorit ovat tuntemattomia, kunnes mittaat uudelleen.\n\nMittaa vedenpinnasta laiturin kannen yläreunaan. Avaa sitten **Asetukset > Laitteet ja palvelut > Baltic Marine**, valitse paikan {name} kohdalta **Määrittele** ja täytä **Laiturin kansi vedenpinnan yläpuolella nyt**."
     }
   }
 }
