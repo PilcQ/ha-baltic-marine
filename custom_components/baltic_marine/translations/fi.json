@@ -136,10 +136,10 @@
         }
       },
       "sea_level": {
-        "name": "Meriveden korkeus"
+        "name": "Vedenkorkeus"
       },
       "sea_level_forecast_max": {
-        "name": "Meriveden korkeusennuste maks."
+        "name": "Vedenkorkeusennuste maks."
       },
       "pier_clearance": {
         "name": "Laiturin vara"

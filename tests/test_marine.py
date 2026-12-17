@@ -82,7 +82,7 @@ async def test_weather_sensors(hass: HomeAssistant, config_entry, mock_api) -> N
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
 
-    sea = hass.states.get("sensor.mokki_sea_level")
+    sea = hass.states.get("sensor.mokki_water_level")
     assert float(sea.state) == 23.0  # 230 mm
     assert sea.attributes["station_distance_km"] < 2
     assert sea.attributes["forecast_max_24h"] is not None

@@ -86,7 +86,7 @@ async def test_swedish_station_used_when_nearest(hass: HomeAssistant, mock_api) 
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    sea = hass.states.get("sensor.umea_sea_level")
+    sea = hass.states.get("sensor.umea_water_level")
     assert float(sea.state) == -14.0
     assert sea.attributes["source"] == "SMHI"
     assert sea.attributes["station"] == "Holmsund"

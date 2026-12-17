@@ -11,7 +11,7 @@
  *   show_algae: true
  */
 
-const VERSION = "1.3.2";
+const VERSION = "1.3.3";
 const DOMAIN = "baltic_marine";
 
 const TEXT = {
@@ -27,7 +27,7 @@ const TEXT = {
     waves: "Waves",
     water: "Water",
     air: "Air",
-    sea_level: "Sea level",
+    sea_level: "Water level",
     pier: "Pier",
     clearance: "above water",
     flood_risk: "Water near the pier",
@@ -80,7 +80,7 @@ const TEXT = {
     waves: "Aallot",
     water: "Vesi",
     air: "Ilma",
-    sea_level: "Merivesi",
+    sea_level: "Vedenkorkeus",
     pier: "Laituri",
     clearance: "veden yläpuolella",
     flood_risk: "Vesi lähellä laituria",
@@ -514,7 +514,7 @@ if (!customElements.get("baltic-marine-card")) {
   window.customCards.push({
     type: "baltic-marine-card",
     name: "Baltic Marine",
-    description: "Boating condition, sea level, pier, cyanobacteria and passing ships.",
+    description: "Boating condition, water level, pier, cyanobacteria and passing ships.",
     preview: true,
     documentationURL: "https://github.com/PilcQ/ha-baltic-marine",
   });

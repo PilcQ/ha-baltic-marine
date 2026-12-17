@@ -5,7 +5,7 @@
 
 <p align="center">
   <b>A marine situational picture for your cottage, pier or boat.</b><br>
-  Live AIS ship traffic, marine weather, sea level and water quality in one integration and one dashboard card.<br>
+  Live AIS ship traffic, marine weather, water level and water quality in one integration and one dashboard card.<br>
   Works in Finland (coast, archipelago and lakes), Åland, the Gulf of Finland including the Estonian north coast,
   and the Gulf of Bothnia including the Swedish coast: the area covered by Fintraffic's AIS receivers.
 </p>
@@ -34,7 +34,7 @@
 | --- | --- | --- |
 | 🚢 | **Which ship is passing right now?** | Name, type, speed, destination and minutes until it passes your pier |
 | ⛵ | **Is it safe to go out on the water?** | *Good / Windy / Warning* from wind, gusts and waves, now and for the next hours |
-| 🏝️ | **Will the water reach the pier?** | Sea level now and forecast compared with your own pier height |
+| 🏝️ | **Will the water reach the pier?** | Water level now and forecast compared with your own pier height |
 | 🦠 | **Can I swim?** | Cyanobacteria (blue-green algae) reports nearby and the water temperature |
 
 ## 📍 Coverage
@@ -118,8 +118,8 @@ The defaults suit small boats in coastal and archipelago waters.
 
 > [!TIP]
 > **How do I find my pier height?** Measure the deck height above the water and read
-> `sensor.<name>_sea_level` at the same time. *Pier height = measured height + sea level.*
-> Example: the deck is 65 cm above the water while the sea level is +15 cm → pier height **80 cm**.
+> `sensor.<name>_water_level` at the same time. *Pier height = measured height + water level.*
+> Example: the deck is 65 cm above the water while the water level is +15 cm → pier height **80 cm**.
 
 You can add several locations, for example the cottage and the home marina. Each one is its own
 device.
@@ -153,14 +153,17 @@ Event data contains `name`, `mmsi`, `category`, `speed_kn`, `destination`, `dist
 | --- | --- |
 | `sensor.<name>_boating_condition` | **Good / Windy / Warning** right now. Attributes: `reasons` (e.g. `wind_fresh`, `waves_high`), the inputs used and the thresholds. |
 | `sensor.<name>_boating_condition_ahead` | Worst condition in the look-ahead window (default 6 h). |
-| `sensor.<name>_sea_level` | Sea level (cm vs. theoretical mean water, or EH2000 at Estonian stations: see the `reference` attribute) from the nearest mareograph, with a 48 h forecast in the `forecast` attribute. |
-| `sensor.<name>_sea_level_forecast_max` | Highest forecast sea level in the next 24 h. |
+| `sensor.<name>_water_level` | Water level (cm vs. theoretical mean water, or EH2000 at Estonian stations: see the `reference` attribute) from the nearest mareograph, with a 48 h forecast in the `forecast` attribute. |
+| `sensor.<name>_water_level_forecast_max` | Highest forecast water level in the next 24 h. |
 | `sensor.<name>_pier_clearance` | How many cm the pier deck is above the water *(when pier height is set)*. |
 | `binary_sensor.<name>_pier_flood_risk` | On when the water is, or is forecast to be, within the margin (default 10 cm) of the pier deck *(when pier height is set)*. |
 | `sensor.<name>_water_temperature` | Water temperature from the nearest mareograph or wave buoy. |
 | `sensor.<name>_wave_height` | Significant wave height at the nearest FMI wave buoy (with period and direction). |
 | `sensor.<name>_wave_height_forecast` | WAM wave forecast at your location (sea points only). |
 | `sensor.<name>_wind_speed`, `_wind_gust`, `_wind_direction` | FMI Harmonie forecast for the current hour; hourly forecast in attributes. |
+
+> [!NOTE]
+> Installations made before 1.3.3 keep the entity IDs `sensor.<name>_sea_level` and `sensor.<name>_sea_level_forecast_max`; only the displayed name changed.
 
 The nearest station is picked automatically from its coordinates, across FMI (Finland),
 SMHI (Sweden) and the Estonian Environment Agency, so nothing has to be configured per station.
@@ -194,7 +197,7 @@ show_vessels: true
 ```
 
 The card shows the boating condition (now and ahead), wind, waves and water temperature, the
-sea level forecast with your pier line, the cyanobacteria situation, the next passing ship and
+water level forecast with your pier line, the cyanobacteria situation, the next passing ship and
 the nearest vessels. It is translated into English and Finnish, follows your theme, and opens
 the entity details when you tap a section.
 
@@ -278,7 +281,7 @@ automation:
 
 ```yaml
 automation:
-  - alias: "Sea level near the pier"
+  - alias: "Water level near the pier"
     triggers:
       - trigger: state
         entity_id: binary_sensor.cottage_pier_flood_risk
@@ -286,9 +289,9 @@ automation:
     actions:
       - action: notify.mobile_app_phone
         data:
-          title: "🌊 Sea level rising"
+          title: "🌊 Water level rising"
           message: >
-            Forecast max {{ states('sensor.cottage_sea_level_forecast_max') }} cm,
+            Forecast max {{ states('sensor.cottage_water_level_forecast_max') }} cm,
             pier clearance now {{ states('sensor.cottage_pier_clearance') }} cm.
 ```
 
