@@ -12,9 +12,23 @@
           "pier_height": "Laiturin korkeus"
         },
         "data_description": {
+          "name": "Näkyy laitteen nimenä.",
+          "location": "Siirrä merkki seurattavaan paikkaan.",
           "radius": "Tämän etäisyyden sisällä olevia aluksia seurataan.",
           "alert_radius": "Tapahtumat ja hälytysanturi laukeavat, kun alus tulee näin lähelle.",
           "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso; Viron asemilla EH2000) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata."
+        }
+      },
+      "reconfigure": {
+        "title": "Vaihda sijainti",
+        "description": "Siirrä tämä sijainti toiseen paikkaan. Entiteettien tunnukset säilyvät, joten automaatiot ja kojelaudat toimivat edelleen. Säteet ja laiturin korkeus ovat kohdassa **Määrittele**: tarkista laiturin korkeus siirron jälkeen.",
+        "data": {
+          "name": "Nimi",
+          "location": "Sijainti"
+        },
+        "data_description": {
+          "name": "Näkyy laitteen nimenä.",
+          "location": "Siirrä merkki seurattavaan paikkaan."
         }
       }
     },
@@ -24,7 +38,8 @@
       "outside_coverage": "Sijainti on palvelun kattavuusalueen ulkopuolella. Baltic Marine tukee toistaiseksi Suomea ja Fintrafficin AIS-verkon aluetta: Suomenlahti, Saaristomeri, Ahvenanmaa ja Pohjanlahti."
     },
     "abort": {
-      "already_configured": "Tämä sijainti on jo määritetty."
+      "already_configured": "Tämä sijainti on jo määritetty.",
+      "reconfigure_successful": "Sijainti vaihdettiin."
     }
   },
   "options": {

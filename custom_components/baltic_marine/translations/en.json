@@ -12,9 +12,23 @@
           "pier_height": "Pier height"
         },
         "data_description": {
+          "name": "Shown as the device name.",
+          "location": "Drag the marker to the spot to watch.",
           "radius": "Vessels within this distance are tracked.",
           "alert_radius": "Events and the alert binary sensor trigger when a vessel comes this close.",
           "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference; EH2000 at Estonian stations), in cm. Leave empty to skip pier sensors."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the location",
+        "description": "Move this location to another spot. The entity IDs stay the same, so automations and dashboards keep working. The radii and the pier height are under **Configure**: check the pier height after a move.",
+        "data": {
+          "name": "Name",
+          "location": "Location"
+        },
+        "data_description": {
+          "name": "Shown as the device name.",
+          "location": "Drag the marker to the spot to watch."
         }
       }
     },
@@ -24,7 +38,8 @@
       "outside_coverage": "This location is outside the supported area. Baltic Marine currently covers Finland and the area of Fintraffic's AIS network: the Gulf of Finland, the Archipelago Sea, Åland and the Gulf of Bothnia."
     },
     "abort": {
-      "already_configured": "This location is already configured."
+      "already_configured": "This location is already configured.",
+      "reconfigure_successful": "The location was changed."
     }
   },
   "options": {
