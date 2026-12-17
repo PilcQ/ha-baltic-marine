@@ -2,6 +2,14 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.5.1
+
+### 🏞️ No more sea data at lakes
+- Locations far from the coast no longer show the water level, waves and water temperature of a distant sea station. The values are unknown when there is no station that describes the spot, and the pier sensors no longer use them.
+- **Pier flood risk** is now unknown, instead of off, when the water level is not known.
+- By a lake, the boating condition is based on the wind only.
+- If your lake has no SYKE station within 15 km, you can set **Configure → Water body** to *Lake* to use one up to 60 km away. Check on the `lake` attribute that it is the right lake, and give the pier height in cm N2000.
+
 ## 1.5.0
 
 ### 📍 Move a location without adding it again

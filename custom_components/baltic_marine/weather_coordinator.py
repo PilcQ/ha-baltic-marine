@@ -40,6 +40,8 @@ from .api.smhi import SmhiClient, SmhiError
 from .api.syke import LakeLevel, SykeClient, SykeError
 from .const import (
     AUTO_LAKE_STATION_KM,
+    COASTAL_FORECAST_KM,
+    COASTAL_GAUGE_KM,
     CONF_FORECAST_HOURS,
     CONF_GUST_WARNING,
     CONF_PIER_HEIGHT,
@@ -186,6 +188,8 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         self.ilmateenistus = ilmateenistus
         self.syke = syke
         self.water_body: str = opts.get(CONF_WATER_BODY, WATER_BODY_AUTO)
+        # Once seen to be on the coast, a spot stays there even if its gauge drops out
+        self._coastal = False
         self.latitude: float = opts[CONF_LATITUDE]
         self.longitude: float = opts[CONF_LONGITUDE]
         pier = opts.get(CONF_PIER_HEIGHT)
@@ -245,6 +249,8 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         self._apply_waves(weather, data.get("waves", []) + smhi)
         self._apply_forecasts(weather, data)
         self._apply_lake(weather, data.get("lake"))
+        if weather.water_body == WATER_BODY_LAKE or self._is_inland(data):
+            self._drop_sea_data(weather)
         self._derive(weather)
         return weather
 
@@ -293,6 +299,48 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         )
         # FMI's sea level forecast does not apply to lakes
         w.sea_level_forecast = []
+
+    def _is_inland(self, data: dict[str, list[Series]]) -> bool:
+        """Return true if sea observations say nothing about this location."""
+        if self.water_body != WATER_BODY_AUTO:
+            return self.water_body == WATER_BODY_LAKE
+        if self._coastal:
+            return False
+        if "mareograph" not in data:
+            return False  # can't tell now; the distance limits still apply
+        gauges = data["mareograph"] + data.get("smhi", []) + data.get("ilmateenistus", [])
+        self._coastal = any(
+            found is not None and found[1] <= limit
+            for found, limit in (
+                (self._nearest(gauges, P_SEA_LEVEL_MM), COASTAL_GAUGE_KM),
+                (self._nearest(gauges, P_SEA_LEVEL_EH2000_MM), COASTAL_GAUGE_KM),
+                (
+                    self._nearest(data.get("sea_level_forecast", []), P_SEA_LEVEL_FC_CM),
+                    COASTAL_FORECAST_KM,
+                ),
+            )
+        )
+        return not self._coastal
+
+    def _nearest(self, series: list[Series], parameter: str) -> tuple[Series, float] | None:
+        return nearest(series, self.latitude, self.longitude, parameter)
+
+    @staticmethod
+    def _drop_sea_data(w: MarineWeather) -> None:
+        """Leave values unknown rather than show those of a distant sea."""
+        w.water_body = WATER_BODY_LAKE
+        if w.lake is None:
+            w.sea_level_cm = None
+            w.sea_level_time = None
+            w.sea_level_station = None
+            w.sea_level_forecast = []
+        w.water_temp = None
+        w.water_temp_station = None
+        w.wave_height = None
+        w.wave_period = None
+        w.wave_direction = None
+        w.wave_station = None
+        w.wave_forecast = []
 
     def _apply_waves(self, w: MarineWeather, series: list[Series]) -> None:
         found = nearest(series, self.latitude, self.longitude, P_WAVE_HS)

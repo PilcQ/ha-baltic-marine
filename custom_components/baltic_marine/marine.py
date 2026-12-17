@@ -88,7 +88,7 @@ class PierStatus:
 
     clearance_cm: float | None  # pier deck height above the current water level
     forecast_min_clearance_cm: float | None
-    flood_risk: bool
+    flood_risk: bool | None
 
 
 def pier_status(
@@ -100,11 +100,12 @@ def pier_status(
     """Compare sea level (cm vs. theoretical mean water) with the pier height.
 
     ``flood_risk`` is true when the current or forecast water level comes within
-    ``margin_cm`` of the pier deck.
+    ``margin_cm`` of the pier deck. It is ``None`` when the water level is not known.
     """
     if pier_height_cm is None:
         return PierStatus(None, None, False)
     clearance = pier_height_cm - sea_level_cm if sea_level_cm is not None else None
     fc_clearance = pier_height_cm - forecast_max_cm if forecast_max_cm is not None else None
-    risk = any(c is not None and c <= margin_cm for c in (clearance, fc_clearance))
+    known = [c for c in (clearance, fc_clearance) if c is not None]
+    risk = any(c <= margin_cm for c in known) if known else None
     return PierStatus(clearance, fc_clearance, risk)

@@ -57,6 +57,10 @@ WEATHER_SCAN_INTERVAL: Final = timedelta(minutes=15)
 MAX_BUOY_DISTANCE_KM: Final = 60.0
 # Use a mareograph observation only if it is this close
 MAX_MAREOGRAPH_DISTANCE_KM: Final = 120.0
+# Water body "auto": with no sea gauge this close and no sea level forecast for
+# the spot, the location is inland and gets no sea data at all
+COASTAL_GAUGE_KM: Final = 80.0
+COASTAL_FORECAST_KM: Final = 30.0
 MAX_RADIUS_KM: Final = 100.0
 
 METADATA_TTL: Final = timedelta(hours=6)

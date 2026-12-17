@@ -42,17 +42,22 @@ def config_entry() -> MockConfigEntry:
     )
 
 
-@pytest.fixture
-def mock_api(aioclient_mock):
-    """Mock Digitraffic endpoints."""
+def mock_other_sources(aioclient_mock) -> None:
+    """Register every source but FMI."""
     aioclient_mock.get(f"{BASE}/locations", json=load("locations.json"))
     aioclient_mock.get(f"{BASE}/vessels/230629000", json=load("vessel_230629000.json"))
     aioclient_mock.get(f"{BASE}/vessels/276001000", status=404)
     aioclient_mock.get(f"{BASE}/vessels/265000000", status=404)
-    mock_fmi(aioclient_mock)
     mock_syke(aioclient_mock)
     mock_smhi(aioclient_mock)
     mock_ilmateenistus(aioclient_mock)
+
+
+@pytest.fixture
+def mock_api(aioclient_mock):
+    """Mock the endpoints of all sources."""
+    mock_other_sources(aioclient_mock)
+    mock_fmi(aioclient_mock)
     return aioclient_mock
 
 

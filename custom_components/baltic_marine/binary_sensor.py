@@ -62,7 +62,7 @@ class PierFloodRiskBinarySensor(BalticMarineEntity[MarineWeatherCoordinator], Bi
         super().__init__(coordinator, "pier_flood_risk")
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Return true if water is within the margin of the pier deck."""
         return self.coordinator.data.pier.flood_risk
 
