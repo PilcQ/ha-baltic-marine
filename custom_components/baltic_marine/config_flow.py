@@ -161,6 +161,59 @@ class BalticMarineConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the name or the spot. Radii and pier height are options."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            lat = float(user_input[CONF_LOCATION][CONF_LATITUDE])
+            lon = float(user_input[CONF_LOCATION][CONF_LONGITUDE])
+            unique_id = f"{lat:.4f}_{lon:.4f}"
+            if not in_polygon(lat, lon, COVERAGE_AREA):
+                errors[CONF_LOCATION] = "outside_coverage"
+            else:
+                await self.async_set_unique_id(unique_id)
+                if unique_id != entry.unique_id:
+                    self._abort_if_unique_id_configured()
+                name = user_input[CONF_NAME]
+                self.hass.config_entries.async_update_entry(
+                    entry,
+                    unique_id=unique_id,
+                    title=name,
+                    data={
+                        **entry.data,
+                        CONF_NAME: name,
+                        CONF_LATITUDE: lat,
+                        CONF_LONGITUDE: lon,
+                    },
+                )
+                # A loaded entry reloads itself through its update listener.
+                if not entry.update_listeners:
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return self.async_abort(reason="reconfigure_successful")
+
+        defaults = user_input or {
+            CONF_NAME: entry.title,
+            CONF_LOCATION: {
+                CONF_LATITUDE: entry.data[CONF_LATITUDE],
+                CONF_LONGITUDE: entry.data[CONF_LONGITUDE],
+            },
+        }
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_NAME, default=defaults[CONF_NAME]): TextSelector(),
+                    vol.Required(
+                        CONF_LOCATION, default=defaults[CONF_LOCATION]
+                    ): LocationSelector(),
+                }
+            ),
+            errors=errors,
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry) -> BalticMarineOptionsFlow:

@@ -125,6 +125,10 @@ The defaults suit small boats in coastal and archipelago waters.
 You can add several locations, for example the cottage and the home marina. Each one is its own
 device.
 
+To rename or move a location, open its menu (⋮) and pick **Reconfigure**. The entity IDs stay the
+same, so automations and dashboards keep working. Check the pier height under **Configure** after a
+move, as it depends on the spot.
+
 ## 📊 Entities
 
 ### Vessel traffic (AIS)
@@ -319,6 +323,26 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 > This integration is not affiliated with Fintraffic, FMI, SYKE, SMHI or the Estonian Environment Agency, and it is **not a navigation
 > aid**. Always check the official [FMI marine forecast and warnings](https://en.ilmatieteenlaitos.fi/marine-weather-online)
 > before heading out.
+
+## 🩺 Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| "Could not reach Digitraffic" | Try again in a few minutes. Vessel data comes from Fintraffic's Digitraffic service. |
+| "This location is outside the supported area" | See [Coverage](#-coverage). |
+| No vessels | Widen the search radius under **Configure**, and check the ship type filter and *Ignore positions older than*. |
+| The card does not show up | Reload the page without the cache (Ctrl+F5), or restart the mobile app. |
+
+When you report a problem, you can attach the diagnostics: the menu (⋮) of the location →
+**Download diagnostics**. The coordinates are removed from the file.
+
+## 🗑️ Removal
+
+1. Remove the Marine Hub cards from your dashboards.
+2. **Settings → Devices & services → Baltic Marine**: delete each location from its menu (⋮).
+3. Remove the integration in the Marketplace. If you installed it by hand, delete the folder
+   `config/custom_components/baltic_marine`.
+4. Restart Home Assistant.
 
 ## 🧭 Roadmap
 

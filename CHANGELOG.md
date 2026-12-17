@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.5.0
+
+### 📍 Move a location without adding it again
+- Change the name or the spot of a location from its menu: **Reconfigure**. The entity IDs stay the same, so automations and dashboards keep working. Check the pier height under **Configure** after a move.
+- README: troubleshooting and removal instructions.
+
 ## 1.4.0
 
 ### 🏞️ Real water level for lakes
