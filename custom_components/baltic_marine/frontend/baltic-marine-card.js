@@ -11,7 +11,7 @@
  *   show_algae: true
  */
 
-const VERSION = "1.3.3";
+const VERSION = "1.4.0";
 const DOMAIN = "baltic_marine";
 
 const TEXT = {
@@ -32,6 +32,8 @@ const TEXT = {
     clearance: "above water",
     flood_risk: "Water near the pier",
     forecast_max: "max 24 h",
+    change_24h: "24 h",
+    change_7d: "7 d",
     algae: "Cyanobacteria",
     algae_none: "No algae",
     algae_little: "Some algae",
@@ -85,6 +87,8 @@ const TEXT = {
     clearance: "veden yläpuolella",
     flood_risk: "Vesi lähellä laituria",
     forecast_max: "maks. 24 h",
+    change_24h: "vrk",
+    change_7d: "7 vrk",
     algae: "Sinilevä",
     algae_none: "Ei sinilevää",
     algae_little: "Vähän",
@@ -356,6 +360,7 @@ class BalticMarineCard extends HTMLElement {
     const flood = this._st(entities, "pier_flood_risk");
     const max = sl.attributes?.forecast_max_24h;
     const sign = (v) => (Number(v) > 0 ? "+" : "") + num(v, 0);
+    if (sl.attributes?.water_body === "lake") return this._lakeLevel(entities, sl, sign, pier, clearance, flood);
     const pierLine =
       pier !== undefined && pier !== null
         ? `<div class="sub">${esc(this._t("pier"))} ${sign(pier)} cm · ${num(clearance?.state, 0)} cm ${esc(this._t("clearance"))}</div>`
@@ -377,11 +382,39 @@ class BalticMarineCard extends HTMLElement {
       </div>`;
   }
 
+  /** Lake: absolute level in metres (N2000) and the change, history as the chart. */
+  _lakeLevel(entities, sl, sign, pier, clearance, flood) {
+    const a = sl.attributes || {};
+    const metres = Number(sl.state) / 100;
+    const ref = a.reference === "N2000" ? "N2000" : "";
+    const hist = (a.history || []).map((p) => p.value);
+    const change = (v) => (v === null || v === undefined ? "–" : `${sign(v)} cm`);
+    const pierLine =
+      pier !== undefined && pier !== null
+        ? `<div class="sub">${esc(this._t("pier"))} ${num(Number(pier) / 100, 2)} m · ${num(clearance?.state, 0)} cm ${esc(this._t("clearance"))}</div>`
+        : "";
+    const floodChip =
+      flood?.state === "on"
+        ? `<span class="chip" style="--chip:${CONDITION_COLOR.warning}"><ha-icon icon="mdi:home-flood"></ha-icon>${esc(this._t("flood_risk"))}</span>`
+        : "";
+    return `
+      <div class="row" data-entity="${esc(entities.sea_level)}">
+        <div class="sea">
+          <div class="label">${esc(this._t("sea_level"))} · ${esc(a.lake || "")}</div>
+          <div class="value">${Number.isFinite(metres) ? num(metres, 2) : "–"} <span class="unit">m ${esc(ref)}</span></div>
+          <div class="sub">${esc(this._t("change_24h"))} ${change(a.change_24h_cm)} · ${esc(this._t("change_7d"))} ${change(a.change_7d_cm)}</div>
+          ${pierLine}
+          ${floodChip}
+        </div>
+        <div class="chart">${this._sparkline(hist, "lake", pier)}</div>
+      </div>`;
+  }
+
   _sparkline(values, kind, refLine) {
     const pts = values.map(Number).filter(Number.isFinite);
     if (pts.length < 2) return "";
     const w = 200;
-    const h = kind === "sea" ? 70 : 24;
+    const h = kind === "sea" || kind === "lake" ? 70 : 24;
     const all = refLine !== undefined && refLine !== null ? [...pts, Number(refLine)] : pts;
     let lo = Math.min(...all);
     let hi = Math.max(...all);
@@ -484,7 +517,7 @@ const STYLE = `<style>
   .sea { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; }
   .chart { flex: 1 1 auto; min-width: 0; }
   .spark { width: 100%; display: block; }
-  .spark.sea { height: 70px; }
+  .spark.sea, .spark.lake { height: 70px; }
   .spark.wind { height: 24px; }
   .spark .line { fill: none; stroke: var(--primary-color); stroke-width: 2; vector-effect: non-scaling-stroke; }
   .spark .area { fill: color-mix(in srgb, var(--primary-color) 15%, transparent); stroke: none; }

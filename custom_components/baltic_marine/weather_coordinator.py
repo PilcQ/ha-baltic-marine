@@ -37,11 +37,14 @@ from .api.ilmateenistus import (
     IlmateenistusError,
 )
 from .api.smhi import SmhiClient, SmhiError
+from .api.syke import LakeLevel, SykeClient, SykeError
 from .const import (
+    AUTO_LAKE_STATION_KM,
     CONF_FORECAST_HOURS,
     CONF_GUST_WARNING,
     CONF_PIER_HEIGHT,
     CONF_PIER_MARGIN,
+    CONF_WATER_BODY,
     CONF_WAVE_WARNING,
     CONF_WAVE_WINDY,
     CONF_WIND_WARNING,
@@ -50,7 +53,11 @@ from .const import (
     DEFAULT_PIER_MARGIN_CM,
     DOMAIN,
     MAX_BUOY_DISTANCE_KM,
+    MAX_LAKE_STATION_KM,
     MAX_MAREOGRAPH_DISTANCE_KM,
+    WATER_BODY_AUTO,
+    WATER_BODY_LAKE,
+    WATER_BODY_SEA,
     WEATHER_SCAN_INTERVAL,
 )
 from .marine import (
@@ -69,7 +76,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 DATUM_MEAN_WATER = "theoretical_mean_water"
-EXTRA_SOURCES = ("smhi", "ilmateenistus")
+EXTRA_SOURCES = ("smhi", "ilmateenistus", "lake")
 
 
 @dataclass(slots=True)
@@ -100,6 +107,8 @@ class MarineWeather:
     # Sea level (cm vs. theoretical mean water, or EH2000 at Estonian stations)
     sea_level_cm: float | None = None
     sea_level_datum: str = DATUM_MEAN_WATER
+    water_body: str = WATER_BODY_SEA
+    lake: LakeLevel | None = None
     sea_level_time: datetime | None = None
     sea_level_station: Station | None = None
     sea_level_forecast: list[tuple[datetime, float]] = field(default_factory=list)
@@ -161,6 +170,7 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         client: FmiClient,
         smhi: SmhiClient | None = None,
         ilmateenistus: IlmateenistusClient | None = None,
+        syke: SykeClient | None = None,
     ) -> None:
         """Initialise."""
         super().__init__(
@@ -174,6 +184,8 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         self.client = client
         self.smhi = smhi
         self.ilmateenistus = ilmateenistus
+        self.syke = syke
+        self.water_body: str = opts.get(CONF_WATER_BODY, WATER_BODY_AUTO)
         self.latitude: float = opts[CONF_LATITUDE]
         self.longitude: float = opts[CONF_LONGITUDE]
         pier = opts.get(CONF_PIER_HEIGHT)
@@ -202,11 +214,16 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             calls["smhi"] = self.smhi.async_observations()
         if self.ilmateenistus is not None:
             calls["ilmateenistus"] = self.ilmateenistus.async_observations()
+        if self.syke is not None and self.water_body != WATER_BODY_SEA:
+            max_km = (
+                MAX_LAKE_STATION_KM if self.water_body == WATER_BODY_LAKE else AUTO_LAKE_STATION_KM
+            )
+            calls["lake"] = self.syke.async_lake_level(lat, lon, max_km)
         results = await asyncio.gather(*calls.values(), return_exceptions=True)
-        data: dict[str, list[Series]] = {}
+        data: dict[str, Any] = {}
         errors: list[str] = []
         for key, result in zip(calls, results, strict=True):
-            if isinstance(result, (FmiError, SmhiError, IlmateenistusError)):
+            if isinstance(result, (FmiError, SmhiError, IlmateenistusError, SykeError)):
                 _LOGGER.debug("%s failed: %s", key, result)
                 errors.append(key)
             elif isinstance(result, BaseException):
@@ -227,6 +244,7 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         self._apply_mareograph(weather, data.get("mareograph", []) + smhi + estonia)
         self._apply_waves(weather, data.get("waves", []) + smhi)
         self._apply_forecasts(weather, data)
+        self._apply_lake(weather, data.get("lake"))
         self._derive(weather)
         return weather
 
@@ -257,6 +275,24 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             s, dist = temp
             w.water_temp = s.latest(P_WATER_TEMP_MAREO)[1]
             w.water_temp_station = Station(s.latitude, s.longitude, dist, s.name, s.source)
+
+    def _apply_lake(self, w: MarineWeather, lake: LakeLevel | None) -> None:
+        """Use the lake station instead of sea gauges when the location is by a lake."""
+        if lake is None:
+            return
+        sea = w.sea_level_station.distance_km if w.sea_level_station else None
+        if self.water_body != WATER_BODY_LAKE and sea is not None and sea < lake.distance_km * 2:
+            return  # a sea gauge is about as close: this is a coastal location
+        w.water_body = WATER_BODY_LAKE
+        w.lake = lake
+        w.sea_level_cm = lake.value_cm
+        w.sea_level_time = lake.time
+        w.sea_level_datum = lake.datum
+        w.sea_level_station = Station(
+            lake.latitude, lake.longitude, lake.distance_km, lake.station, "SYKE"
+        )
+        # FMI's sea level forecast does not apply to lakes
+        w.sea_level_forecast = []
 
     def _apply_waves(self, w: MarineWeather, series: list[Series]) -> None:
         found = nearest(series, self.latitude, self.longitude, P_WAVE_HS)

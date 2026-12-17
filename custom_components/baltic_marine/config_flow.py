@@ -36,6 +36,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SHIP_CATEGORIES,
     CONF_SHOW_ON_MAP,
+    CONF_WATER_BODY,
     CONF_WAVE_WARNING,
     CONF_WAVE_WINDY,
     CONF_WIND_WARNING,
@@ -53,6 +54,8 @@ from .const import (
     DOMAIN,
     MAX_RADIUS_KM,
     MIN_SCAN_INTERVAL_S,
+    WATER_BODIES,
+    WATER_BODY_AUTO,
 )
 from .geo import in_polygon
 from .marine import Thresholds
@@ -236,6 +239,16 @@ class BalticMarineOptionsFlow(OptionsFlow):
                         multiple=True,
                         mode=SelectSelectorMode.DROPDOWN,
                         translation_key=CONF_SHIP_CATEGORIES,
+                    )
+                ),
+                vol.Required(
+                    CONF_WATER_BODY,
+                    default=current.get(CONF_WATER_BODY, WATER_BODY_AUTO),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=WATER_BODIES,
+                        mode=SelectSelectorMode.DROPDOWN,
+                        translation_key=CONF_WATER_BODY,
                     )
                 ),
                 **_pier_field(current),

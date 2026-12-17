@@ -53,11 +53,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry)
     """Set up Baltic Marine from a config entry."""
     session = async_get_clientsession(hass)
     ais = AisCoordinator(hass, entry, DigitrafficAisClient(session))
+    syke_client = SykeClient(session)
     weather = MarineWeatherCoordinator(
-        hass, entry, FmiClient(session), SmhiClient(session), IlmateenistusClient(session)
+        hass,
+        entry,
+        FmiClient(session),
+        SmhiClient(session),
+        IlmateenistusClient(session),
+        syke_client,
     )
     await ais.async_config_entry_first_refresh()
-    syke = SykeCoordinator(hass, entry, SykeClient(session))
+    syke = SykeCoordinator(hass, entry, syke_client)
     await weather.async_config_entry_first_refresh()
     # SYKE is a nice-to-have: don't block setup if it is down
     await syke.async_refresh()

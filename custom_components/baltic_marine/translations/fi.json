@@ -47,12 +47,14 @@
           "wave_windy": "Aallot: tuulinen alkaen",
           "wave_warning": "Aallot: varoitus alkaen",
           "algae_radius": "Sinilevähavaintojen hakusäde",
-          "show_on_map": "Näytä alukset kartalla"
+          "show_on_map": "Näytä alukset kartalla",
+          "water_body": "Vesistö"
         },
         "data_description": {
           "pier_height": "Laiturin kannen korkeus teoreettisen keskiveden (FMI:n vertailutaso; Viron asemilla EH2000) yläpuolella senttimetreinä. Jätä tyhjäksi, jos laituria ei seurata.",
           "pier_margin": "Tulvariski-anturi syttyy, kun vesi on näin lähellä laiturin kantta (nyt tai 24 h sisällä).",
-          "show_on_map": "Lisää hakusäteen alukset Home Assistantin kartalle (karttakortti: geo_location_sources: baltic_marine)."
+          "show_on_map": "Lisää hakusäteen alukset Home Assistantin kartalle (karttakortti: geo_location_sources: baltic_marine).",
+          "water_body": "Automaattinen valitsee järviaseman, kun paikka on järven rannalla (SYKEn järven vedenkorkeus, N2000), muuten lähimmän meren mareografin."
         }
       }
     },
@@ -78,6 +80,13 @@
         "special": "Erikoisalus",
         "other": "Muu",
         "unknown": "Tuntematon"
+      }
+    },
+    "water_body": {
+      "options": {
+        "auto": "Automaattinen",
+        "sea": "Meri",
+        "lake": "Järvi"
       }
     }
   },
