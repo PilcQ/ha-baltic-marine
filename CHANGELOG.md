@@ -2,6 +2,15 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.6.0
+
+### 📏 Pier height without the maths
+- Just measure how many cm the pier deck is **above the water now**. The current water level is added for you, by the sea and by lakes alike. There is no need to know reference levels such as N2000.
+- If the water level is not available at that moment, you are told so and nothing is guessed.
+- When a location changes between a sea gauge and a lake station, you are asked to measure again. Until then the pier sensors are unknown instead of showing a wrong flood risk, and a repair tells what to do.
+- The exact height can still be typed in under **Configure**. It now accepts lake heights too, which were refused above 500 cm.
+- Pier heights that are already saved keep working.
+
 ## 1.5.1
 
 ### 🏞️ No more sea data at lakes

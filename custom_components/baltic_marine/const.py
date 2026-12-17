@@ -19,6 +19,10 @@ CONF_MIN_SPEED: Final = "min_speed"
 CONF_SHOW_ON_MAP: Final = "show_on_map"
 CONF_WATER_BODY: Final = "water_body"
 CONF_PIER_HEIGHT: Final = "pier_height"
+# What the height was measured against; None for heights typed in by hand
+CONF_PIER_REFERENCE: Final = "pier_reference"
+# Form field only: the deck above the water right now
+CONF_PIER_ABOVE_WATER: Final = "pier_above_water"
 CONF_ALGAE_RADIUS: Final = "algae_radius"
 CONF_PIER_MARGIN: Final = "pier_margin"
 CONF_FORECAST_HOURS: Final = "forecast_hours"
@@ -61,6 +65,8 @@ MAX_MAREOGRAPH_DISTANCE_KM: Final = 120.0
 # the spot, the location is inland and gets no sea data at all
 COASTAL_GAUGE_KM: Final = 80.0
 COASTAL_FORECAST_KM: Final = 30.0
+# A pier this far above or below the water was given against another reference
+MAX_PLAUSIBLE_CLEARANCE_CM: Final = 1000.0
 MAX_RADIUS_KM: Final = 100.0
 
 METADATA_TTL: Final = timedelta(hours=6)

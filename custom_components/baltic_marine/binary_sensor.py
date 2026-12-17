@@ -72,6 +72,7 @@ class PierFloodRiskBinarySensor(BalticMarineEntity[MarineWeatherCoordinator], Bi
         pier = self.coordinator.data.pier
         return {
             "pier_height": self.coordinator.pier_height_cm,
+            "needs_measuring": self.coordinator.data.pier_needs_measuring,
             "margin": self.coordinator.pier_margin_cm,
             "clearance": pier.clearance_cm,
             "forecast_min_clearance_24h": pier.forecast_min_clearance_cm,

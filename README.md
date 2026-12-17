@@ -90,7 +90,7 @@ Home Assistant.
 | Location | HA home | Pick the spot on the map, e.g. your pier. |
 | Search radius | 10 km | Vessels inside this radius are tracked (max 100 km). |
 | Alert radius | 2 km | Triggers the alert binary sensor and events. |
-| Pier height | *(empty)* | Pier deck height in **cm above theoretical mean water** (FMI's sea level reference). On the Estonian coast, where the nearest station reports vs. **EH2000**, give the height vs. EH2000. Leave empty to skip the pier sensors. |
+| Pier deck above the water now | *(empty)* | Measure from the water to the top of the deck, in cm. The current water level is added for you. Leave empty to skip the pier sensors. |
 
 More options under **Configure**:
 
@@ -118,16 +118,20 @@ More options under **Configure**:
 The defaults suit small boats in coastal and archipelago waters.
 
 > [!TIP]
-> **How do I find my pier height?** Measure the deck height above the water and read
-> `sensor.<name>_water_level` at the same time. *Pier height = measured height + water level.*
-> Example: the deck is 65 cm above the water while the water level is +15 cm → pier height **80 cm**.
+> **How do I set my pier height?** Measure how many cm the deck is above the water and type it in as
+> **Pier deck above the water now**, at setup or later under **Configure**. The integration adds the
+> current water level and remembers the result, by the sea and by lakes alike. Lake levels are daily
+> values, so there the result can be a few cm off. Measure in calm weather.
+>
+> If you know the exact height, type it into **Pier height, exact** under **Configure**: cm above
+> theoretical mean water by the sea (EH2000 where an Estonian station is used), cm N2000 by a lake.
 
 You can add several locations, for example the cottage and the home marina. Each one is its own
 device.
 
 To rename or move a location, open its menu (⋮) and pick **Reconfigure**. The entity IDs stay the
-same, so automations and dashboards keep working. Check the pier height under **Configure** after a
-move, as it depends on the spot.
+same, so automations and dashboards keep working. If the pier changes too, measure it again in the
+same form.
 
 ## 📊 Entities
 
@@ -175,8 +179,9 @@ SMHI (Sweden) and the Estonian Environment Agency, so nothing has to be configur
 **Lakes:** when the location is by a lake (a SYKE lake station within 15 km, clearly closer than any
 sea gauge), the water level comes from SYKE's lake station instead, converted to N2000. Lake levels
 are daily values, so they update once a day. Set **Configure → Water body** to *Lake* or *Sea* if
-the automatic choice is wrong; with *Lake*, stations up to 60 km away are used. For the pier sensors
-on a lake, give the pier height in **cm N2000** (e.g. 12300 = 123.00 m).
+the automatic choice is wrong; with *Lake*, stations up to 60 km away are used, so check on the `lake`
+attribute that it is the right lake. The sea and lakes have different zero points, so you are asked to
+measure the pier again when this changes.
 Waves and water temperature of the sea are not shown by a lake, and the boating condition is based on
 the wind only. If no station describes the spot, the values are unknown.
 
@@ -333,6 +338,7 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 | "Could not reach Digitraffic" | Try again in a few minutes. Vessel data comes from Fintraffic's Digitraffic service. |
 | "This location is outside the supported area" | See [Coverage](#-coverage). |
 | No vessels | Widen the search radius under **Configure**, and check the ship type filter and *Ignore positions older than*. |
+| "Measure the pier again" under Repairs | The saved height can't be compared with the water level in use. Measure how many cm the deck is above the water and fill it in under **Configure**. |
 | The card does not show up | Reload the page without the cache (Ctrl+F5), or restart the mobile app. |
 
 When you report a problem, you can attach the diagnostics: the menu (⋮) of the location →

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api.fmi import (
@@ -46,6 +47,7 @@ from .const import (
     CONF_GUST_WARNING,
     CONF_PIER_HEIGHT,
     CONF_PIER_MARGIN,
+    CONF_PIER_REFERENCE,
     CONF_WATER_BODY,
     CONF_WAVE_WARNING,
     CONF_WAVE_WINDY,
@@ -57,6 +59,7 @@ from .const import (
     MAX_BUOY_DISTANCE_KM,
     MAX_LAKE_STATION_KM,
     MAX_MAREOGRAPH_DISTANCE_KM,
+    MAX_PLAUSIBLE_CLEARANCE_CM,
     WATER_BODY_AUTO,
     WATER_BODY_LAKE,
     WATER_BODY_SEA,
@@ -137,7 +140,17 @@ class MarineWeather:
         default_factory=lambda: ConditionResult(BoatingCondition.UNKNOWN)
     )
     pier: PierStatus = field(default_factory=lambda: PierStatus(None, None, False))
+    pier_needs_measuring: bool = False
     errors: list[str] = field(default_factory=list)
+
+    @property
+    def level_reference(self) -> str:
+        """What the water level is measured against, to compare a pier height with it."""
+        if self.lake is None:
+            return self.sea_level_datum
+        # N2000 is the same at every station of a lake, a station's own zero is not
+        place = self.lake.lake if self.lake.datum == "N2000" else None
+        return f"{self.lake.datum}: {place or self.lake.station}"
 
     def forecast_max(
         self, points: list[tuple[datetime, float]], start: datetime, hours: float
@@ -160,52 +173,37 @@ class MarineWeather:
         return None
 
 
-class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
-    """Polls FMI every 15 minutes."""
+def pier_issue_id(entry_id: str) -> str:
+    """Repair issue of a location's pier height."""
+    return f"pier_needs_measuring_{entry_id}"
 
-    config_entry: BalticMarineConfigEntry
+
+class WeatherFetcher:
+    """Collects the observations and forecasts that describe one location."""
 
     def __init__(
         self,
-        hass: HomeAssistant,
-        entry: BalticMarineConfigEntry,
         client: FmiClient,
-        smhi: SmhiClient | None = None,
-        ilmateenistus: IlmateenistusClient | None = None,
-        syke: SykeClient | None = None,
+        smhi: SmhiClient | None,
+        ilmateenistus: IlmateenistusClient | None,
+        syke: SykeClient | None,
+        latitude: float,
+        longitude: float,
+        water_body: str,
     ) -> None:
         """Initialise."""
-        super().__init__(
-            hass,
-            _LOGGER,
-            config_entry=entry,
-            name=f"{DOMAIN} weather {entry.title}",
-            update_interval=WEATHER_SCAN_INTERVAL,
-        )
-        opts = {**entry.data, **entry.options}
         self.client = client
         self.smhi = smhi
         self.ilmateenistus = ilmateenistus
         self.syke = syke
-        self.water_body: str = opts.get(CONF_WATER_BODY, WATER_BODY_AUTO)
+        self.latitude = latitude
+        self.longitude = longitude
+        self.water_body = water_body
         # Once seen to be on the coast, a spot stays there even if its gauge drops out
         self._coastal = False
-        self.latitude: float = opts[CONF_LATITUDE]
-        self.longitude: float = opts[CONF_LONGITUDE]
-        pier = opts.get(CONF_PIER_HEIGHT)
-        self.pier_height_cm: float | None = float(pier) if pier not in (None, "") else None
-        self.pier_margin_cm: float = opts.get(CONF_PIER_MARGIN, DEFAULT_PIER_MARGIN_CM)
-        self.forecast_hours: int = int(opts.get(CONF_FORECAST_HOURS, DEFAULT_FORECAST_HOURS))
-        defaults = Thresholds()
-        self.thresholds = Thresholds(
-            wind_windy=opts.get(CONF_WIND_WINDY, defaults.wind_windy),
-            wind_warning=opts.get(CONF_WIND_WARNING, defaults.wind_warning),
-            gust_warning=opts.get(CONF_GUST_WARNING, defaults.gust_warning),
-            wave_windy=opts.get(CONF_WAVE_WINDY, defaults.wave_windy),
-            wave_warning=opts.get(CONF_WAVE_WARNING, defaults.wave_warning),
-        )
 
-    async def _async_update_data(self) -> MarineWeather:
+    async def async_fetch(self, level_only: bool = False) -> MarineWeather:
+        """Fetch the latest data. ``level_only`` skips what the water level does not need."""
         lat, lon = self.latitude, self.longitude
         calls = {
             "mareograph": self.client.async_mareograph_observations(),
@@ -214,6 +212,9 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             "wave_forecast": self.client.async_wave_forecast(lat, lon),
             "weather_forecast": self.client.async_weather_forecast(lat, lon),
         }
+        if level_only:
+            for key in ("waves", "wave_forecast", "weather_forecast"):
+                calls.pop(key).close()
         if self.smhi is not None:
             calls["smhi"] = self.smhi.async_observations()
         if self.ilmateenistus is not None:
@@ -251,7 +252,6 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
         self._apply_lake(weather, data.get("lake"))
         if weather.water_body == WATER_BODY_LAKE or self._is_inland(data):
             self._drop_sea_data(weather)
-        self._derive(weather)
         return weather
 
     def _apply_mareograph(self, w: MarineWeather, series: list[Series]) -> None:
@@ -399,6 +399,85 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             if current:
                 w.sea_level_time, w.sea_level_cm = current
 
+
+class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
+    """Polls FMI every 15 minutes."""
+
+    config_entry: BalticMarineConfigEntry
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: BalticMarineConfigEntry,
+        client: FmiClient,
+        smhi: SmhiClient | None = None,
+        ilmateenistus: IlmateenistusClient | None = None,
+        syke: SykeClient | None = None,
+    ) -> None:
+        """Initialise."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} weather {entry.title}",
+            update_interval=WEATHER_SCAN_INTERVAL,
+        )
+        opts = {**entry.data, **entry.options}
+        self.fetcher = WeatherFetcher(
+            client,
+            smhi,
+            ilmateenistus,
+            syke,
+            opts[CONF_LATITUDE],
+            opts[CONF_LONGITUDE],
+            opts.get(CONF_WATER_BODY, WATER_BODY_AUTO),
+        )
+        pier = opts.get(CONF_PIER_HEIGHT)
+        self.pier_height_cm: float | None = float(pier) if pier not in (None, "") else None
+        self.pier_reference: str | None = opts.get(CONF_PIER_REFERENCE)
+        self.pier_margin_cm: float = opts.get(CONF_PIER_MARGIN, DEFAULT_PIER_MARGIN_CM)
+        self.forecast_hours: int = int(opts.get(CONF_FORECAST_HOURS, DEFAULT_FORECAST_HOURS))
+        defaults = Thresholds()
+        self.thresholds = Thresholds(
+            wind_windy=opts.get(CONF_WIND_WINDY, defaults.wind_windy),
+            wind_warning=opts.get(CONF_WIND_WARNING, defaults.wind_warning),
+            gust_warning=opts.get(CONF_GUST_WARNING, defaults.gust_warning),
+            wave_windy=opts.get(CONF_WAVE_WINDY, defaults.wave_windy),
+            wave_warning=opts.get(CONF_WAVE_WARNING, defaults.wave_warning),
+        )
+
+    async def _async_update_data(self) -> MarineWeather:
+        weather = await self.fetcher.async_fetch()
+        self._derive(weather)
+        self._update_pier_issue(weather)
+        return weather
+
+    def _pier_fits(self, w: MarineWeather) -> bool:
+        """Return false if the height and the water level have different zero points."""
+        if self.pier_height_cm is None or w.sea_level_cm is None:
+            return True
+        if self.pier_reference is not None:
+            return self.pier_reference == w.level_reference
+        return abs(self.pier_height_cm - w.sea_level_cm) <= MAX_PLAUSIBLE_CLEARANCE_CM
+
+    def _update_pier_issue(self, w: MarineWeather) -> None:
+        """Ask to measure the pier again when its height can't be compared."""
+        if w.sea_level_cm is None:
+            return
+        issue_id = pier_issue_id(self.config_entry.entry_id)
+        if not w.pier_needs_measuring:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="pier_needs_measuring",
+            translation_placeholders={"name": self.config_entry.title},
+        )
+
     def _derive(self, w: MarineWeather) -> None:
         w.condition = boating_condition(w.wind_speed, w.wind_gust, w.wave_now, self.thresholds)
         # Worst condition over the look-ahead window
@@ -415,6 +494,10 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             ahead.reasons.extend(r for r in hour.reasons if r not in ahead.reasons)
         w.condition_ahead = ahead
         fc_max = w.forecast_max(w.sea_level_forecast, start, 24)
+        w.pier_needs_measuring = not self._pier_fits(w)
+        if w.pier_needs_measuring:
+            w.pier = PierStatus(None, None, None)
+            return
         w.pier = pier_status(
             self.pier_height_cm,
             w.sea_level_cm,

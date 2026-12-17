@@ -8,7 +8,7 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
@@ -23,7 +23,7 @@ from .coordinator import AisCoordinator
 from .data import BalticMarineConfigEntry, BalticMarineData
 from .markers import DirectionMarkerView
 from .syke_coordinator import SykeCoordinator
-from .weather_coordinator import MarineWeatherCoordinator
+from .weather_coordinator import MarineWeatherCoordinator, pier_issue_id
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.GEO_LOCATION, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -65,6 +65,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry)
     await ais.async_config_entry_first_refresh()
     syke = SykeCoordinator(hass, entry, syke_client)
     await weather.async_config_entry_first_refresh()
+    if weather.pier_height_cm is None:
+        ir.async_delete_issue(hass, DOMAIN, pier_issue_id(entry.entry_id))
     # SYKE is a nice-to-have: don't block setup if it is down
     await syke.async_refresh()
     entry.runtime_data = BalticMarineData(ais=ais, weather=weather, syke=syke)
@@ -76,6 +78,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry)
 async def async_unload_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry) -> bool:
     """Unload a config entry."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry) -> None:
+    """Remove the repair issue of a deleted location."""
+    ir.async_delete_issue(hass, DOMAIN, pier_issue_id(entry.entry_id))
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry) -> None:
