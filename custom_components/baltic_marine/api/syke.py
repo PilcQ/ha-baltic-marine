@@ -5,6 +5,8 @@
   national algae monitoring points and observations reported on vesi.fi and
   Järviwiki.
 - Surface water temperature: SYKE hydrology OData API (LampoPintavesi).
+- Lake water level: SYKE hydrology OData API (Vedenkorkeus, cm), converted to
+  N2000 with the station's level correction (VedenkTasoTieto) when available.
 
 Docs: https://www.syke.fi/en-US/Open_information/Open_web_services/Environmental_data_API
 Licence: CC BY 4.0 (Finnish Environment Institute SYKE)
@@ -31,6 +33,10 @@ HYDROLOGY_URL = "https://rajapinnat.ymparisto.fi/api/Hydrologiarajapinta/1.2/oda
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=45)
 STATION_BATCH = 25
 MAX_PAGES = 20
+WATER_LEVEL_QUANTITY = 1  # Suure_Id of water level stations
+LAKE_STATIONS_TTL = timedelta(hours=24)
+LAKE_LEVEL_TTL = timedelta(minutes=55)
+LAKE_CANDIDATES = 3
 
 
 class SykeError(Exception):
@@ -95,6 +101,36 @@ class WaterTemperature:
     distance_km: float
 
 
+@dataclass(slots=True)
+class LakeLevel:
+    """Water level of a lake at a SYKE station."""
+
+    value_cm: float  # in ``datum``
+    datum: str  # "N2000" or "station" (the station's own height system)
+    time: datetime
+    station: str
+    lake: str
+    latitude: float
+    longitude: float
+    distance_km: float
+    history: list[tuple[datetime, float]]  # daily values, oldest first
+
+    def change_cm(self, days: int) -> float | None:
+        """Change over ``days`` days (latest minus the value ``days`` earlier)."""
+        target = self.time - timedelta(days=days)
+        earlier = [v for t, v in self.history if t <= target + timedelta(hours=12)]
+        return round(self.value_cm - earlier[-1], 1) if earlier else None
+
+
+@dataclass(slots=True)
+class _LakeStation:
+    pid: int
+    name: str
+    lake: str
+    latitude: float
+    longitude: float
+
+
 def _iso(dt: datetime) -> str:
     return dt.astimezone(UTC).replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -153,6 +189,9 @@ class SykeClient:
         self._session = session
         # Paikka_Id -> (name, lat, lon); stations never move
         self._stations: dict[int, tuple[str, float, float] | None] = {}
+        self._lake_stations: tuple[datetime, list[_LakeStation]] | None = None
+        self._level_corrections: dict[int, float | None] = {}
+        self._lake_cache: dict[tuple[float, float, float], tuple[datetime, LakeLevel | None]] = {}
 
     async def _get_json(self, url: str, params: dict[str, Any] | None = None) -> Any:
         try:
@@ -251,3 +290,99 @@ class SykeClient:
             if dist <= max_km and (best is None or dist < best.distance_km):
                 best = WaterTemperature(value, ts, name, lat, lon, dist)
         return best
+
+    async def _lake_station_list(self) -> list[_LakeStation]:
+        """All lake water level stations (cached for a day)."""
+        now = datetime.now(UTC)
+        if self._lake_stations and now - self._lake_stations[0] < LAKE_STATIONS_TTL:
+            return self._lake_stations[1]
+        rows = await self._odata_all(
+            f"{HYDROLOGY_URL}/Paikka",
+            {
+                "$filter": f"Suure_Id eq {WATER_LEVEL_QUANTITY}",
+                "$select": "Paikka_Id,Nimi,JarviNimi,KoordErTmPohj,KoordErTmIta",
+            },
+        )
+        stations: list[_LakeStation] = []
+        for row in rows:
+            pid, lake = row.get("Paikka_Id"), (row.get("JarviNimi") or "").strip()
+            n, e = row.get("KoordErTmPohj"), row.get("KoordErTmIta")
+            if pid is None or not lake or not n or not e:
+                continue  # rivers and stations without coordinates
+            lat, lon = tm35fin_to_wgs84(float(n), float(e))
+            stations.append(_LakeStation(pid, row.get("Nimi") or lake, lake, lat, lon))
+        self._lake_stations = (now, stations)
+        return stations
+
+    async def _level_correction(self, pid: int) -> float | None:
+        """Correction (cm) from the station's height system to N2000, if known."""
+        if pid not in self._level_corrections:
+            rows = await self._odata_all(
+                f"{HYDROLOGY_URL}/VedenkTasoTieto",
+                {"$filter": f"Paikka_Id eq {pid}", "$select": "TasoKoordinaatisto,Tasokorjaus"},
+            )
+            corr = next(
+                (
+                    r.get("Tasokorjaus")
+                    for r in rows
+                    if str(r.get("TasoKoordinaatisto", "")).strip().upper() == "N2000"
+                ),
+                None,
+            )
+            self._level_corrections[pid] = float(corr) if corr is not None else None
+        return self._level_corrections[pid]
+
+    async def async_lake_level(
+        self, latitude: float, longitude: float, max_km: float, days: int = 8
+    ) -> LakeLevel | None:
+        """Latest water level of the nearest lake station within ``max_km``."""
+        key = (round(latitude, 4), round(longitude, 4), max_km)
+        now = datetime.now(UTC)
+        if (cached := self._lake_cache.get(key)) and now - cached[0] < LAKE_LEVEL_TTL:
+            return cached[1]
+        nearby = sorted(
+            (
+                (haversine_km(latitude, longitude, s.latitude, s.longitude), s)
+                for s in await self._lake_station_list()
+            ),
+            key=lambda p: p[0],
+        )
+        nearby = [p for p in nearby if p[0] <= max_km][:LAKE_CANDIDATES]
+        result: LakeLevel | None = None
+        if nearby:
+            since = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
+            ids = " or ".join(f"Paikka_Id eq {s.pid}" for _, s in nearby)
+            rows = await self._odata_all(
+                f"{HYDROLOGY_URL}/Vedenkorkeus",
+                {
+                    "$filter": f"({ids}) and Aika ge datetime'{since}'",
+                    "$select": "Paikka_Id,Aika,Arvo",
+                },
+            )
+            series: dict[int, list[tuple[datetime, float]]] = {}
+            for row in rows:
+                pid, ts, value = row.get("Paikka_Id"), _parse_time(row.get("Aika")), row.get("Arvo")
+                if pid is not None and ts is not None and value is not None:
+                    series.setdefault(pid, []).append((ts, float(value)))
+            for dist, station in nearby:
+                points = sorted(series.get(station.pid, []))
+                if not points:
+                    continue
+                corr = await self._level_correction(station.pid)
+                shift = corr or 0.0
+                points = [(t, round(v + shift, 1)) for t, v in points]
+                ts, value = points[-1]
+                result = LakeLevel(
+                    value_cm=value,
+                    datum="N2000" if corr is not None else "station",
+                    time=ts,
+                    station=station.name,
+                    lake=station.lake,
+                    latitude=station.latitude,
+                    longitude=station.longitude,
+                    distance_km=dist,
+                    history=points,
+                )
+                break
+        self._lake_cache[key] = (now, result)
+        return result

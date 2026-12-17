@@ -47,12 +47,14 @@
           "wave_windy": "Waves: windy from",
           "wave_warning": "Waves: warning from",
           "algae_radius": "Cyanobacteria search radius",
-          "show_on_map": "Show vessels on the map"
+          "show_on_map": "Show vessels on the map",
+          "water_body": "Water body"
         },
         "data_description": {
           "pier_height": "Height of the pier deck above theoretical mean water (FMI's reference; EH2000 at Estonian stations), in cm. Leave empty to skip pier sensors.",
           "pier_margin": "Pier flood risk turns on when the water comes this close to the deck (now or within 24 h).",
-          "show_on_map": "Adds each vessel in the search radius to the Home Assistant map (map card: geo_location_sources: baltic_marine)."
+          "show_on_map": "Adds each vessel in the search radius to the Home Assistant map (map card: geo_location_sources: baltic_marine).",
+          "water_body": "Auto picks a lake station when your location is by a lake (SYKE lake water level, N2000), otherwise the nearest sea gauge."
         }
       }
     },
@@ -78,6 +80,13 @@
         "special": "Special craft",
         "other": "Other",
         "unknown": "Unknown"
+      }
+    },
+    "water_body": {
+      "options": {
+        "auto": "Automatic",
+        "sea": "Sea",
+        "lake": "Lake"
       }
     }
   },

@@ -116,8 +116,9 @@ async def test_pier_entities(hass: HomeAssistant, config_entry, mock_api) -> Non
 
 async def test_partial_fmi_failure(hass: HomeAssistant, config_entry, aioclient_mock) -> None:
     """One failing FMI query leaves the other sensors working."""
-    from .conftest import BASE, load
+    from .conftest import BASE, HYDRO, load
 
+    aioclient_mock.get(f"{HYDRO}/Paikka", status=503)
     aioclient_mock.get(f"{BASE}/locations", json=load("locations.json"))
     aioclient_mock.get(f"{BASE}/vessels/230629000", json=load("vessel_230629000.json"))
     aioclient_mock.get(f"{BASE}/vessels/276001000", status=404)

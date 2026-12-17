@@ -243,6 +243,16 @@ def _sea_level_attrs(c: MarineWeatherCoordinator, w: MarineWeather) -> dict[str,
     }
     if w.sea_level_station:
         attrs.update(w.sea_level_station.as_dict())
+    attrs["water_body"] = w.water_body
+    if w.lake:
+        attrs.update(
+            {
+                "lake": w.lake.lake,
+                "change_24h_cm": w.lake.change_cm(1),
+                "change_7d_cm": w.lake.change_cm(7),
+                "history": _series_attr(w.lake.history),
+            }
+        )
     if c.pier_height_cm is not None:
         attrs["pier_height"] = c.pier_height_cm
     return attrs

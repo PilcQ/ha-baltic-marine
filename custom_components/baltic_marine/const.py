@@ -17,6 +17,7 @@ CONF_MAX_AGE: Final = "max_age"
 CONF_SHIP_CATEGORIES: Final = "ship_categories"
 CONF_MIN_SPEED: Final = "min_speed"
 CONF_SHOW_ON_MAP: Final = "show_on_map"
+CONF_WATER_BODY: Final = "water_body"
 CONF_PIER_HEIGHT: Final = "pier_height"
 CONF_ALGAE_RADIUS: Final = "algae_radius"
 CONF_PIER_MARGIN: Final = "pier_margin"
@@ -34,6 +35,14 @@ DEFAULT_SCAN_INTERVAL_S: Final = 60
 DEFAULT_MAX_AGE_MIN: Final = 20
 DEFAULT_MIN_SPEED_KN: Final = 0.5
 DEFAULT_SHOW_ON_MAP: Final = True
+WATER_BODY_AUTO: Final = "auto"
+WATER_BODY_SEA: Final = "sea"
+WATER_BODY_LAKE: Final = "lake"
+WATER_BODIES: Final = [WATER_BODY_AUTO, WATER_BODY_SEA, WATER_BODY_LAKE]
+# Auto: a lake station this close wins over sea gauges (unless a sea gauge is about as
+# close). With the water body set to "lake", stations up to MAX_LAKE_STATION_KM are used.
+AUTO_LAKE_STATION_KM: Final = 15.0
+MAX_LAKE_STATION_KM: Final = 60.0
 MARKER_URL: Final = "/baltic_marine/markers"
 
 DEFAULT_PIER_MARGIN_CM: Final = 10.0

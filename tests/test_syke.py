@@ -67,6 +67,7 @@ async def test_syke_down_does_not_block(hass: HomeAssistant, config_entry, aiocl
 
     aioclient_mock.get(OPEN311, status=503)
     aioclient_mock.get(f"{HYDRO}/LampoPintavesi", status=503)
+    aioclient_mock.get(f"{HYDRO}/Paikka", status=503)  # lake stations down too
     aioclient_mock.get(f"{BASE}/locations", json=load("locations.json"))
     aioclient_mock.get(f"{BASE}/vessels/230629000", json=load("vessel_230629000.json"))
     aioclient_mock.get(f"{BASE}/vessels/276001000", status=404)

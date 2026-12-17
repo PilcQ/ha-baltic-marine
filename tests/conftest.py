@@ -191,17 +191,17 @@ def mock_syke(aioclient_mock, algae=None, temp_status: int | None = None) -> Non
     aioclient_mock.get(OPEN311, json=algae if algae is not None else algae_records())
     if temp_status:
         aioclient_mock.get(f"{HYDRO}/LampoPintavesi", status=temp_status)
-        return
-    aioclient_mock.get(
-        f"{HYDRO}/LampoPintavesi",
-        json={
-            "value": [
-                {"Paikka_Id": 11, "Aika": _ago(30)[:-1], "Arvo": 3.1},
-                {"Paikka_Id": 11, "Aika": _ago(6)[:-1], "Arvo": 3.4},
-                {"Paikka_Id": 22, "Aika": _ago(6)[:-1], "Arvo": 9.9},
-            ]
-        },
-    )
+    else:
+        aioclient_mock.get(
+            f"{HYDRO}/LampoPintavesi",
+            json={
+                "value": [
+                    {"Paikka_Id": 11, "Aika": _ago(30)[:-1], "Arvo": 3.1},
+                    {"Paikka_Id": 11, "Aika": _ago(6)[:-1], "Arvo": 3.4},
+                    {"Paikka_Id": 22, "Aika": _ago(6)[:-1], "Arvo": 9.9},
+                ]
+            },
+        )
     aioclient_mock.get(
         f"{HYDRO}/Paikka",
         json={
@@ -215,11 +215,27 @@ def mock_syke(aioclient_mock, algae=None, temp_status: int | None = None) -> Non
                 {
                     "Paikka_Id": 22,
                     "Nimi": "Oulujärvi",
+                    "JarviNimi": "Oulujärvi",
                     "KoordErTmPohj": 7130000,
                     "KoordErTmIta": 530000,
                 },
             ]
         },
+    )
+    # Lake water level (cm in the station's system) and its N2000 correction
+    aioclient_mock.get(
+        f"{HYDRO}/Vedenkorkeus",
+        json={
+            "value": [
+                {"Paikka_Id": 22, "Aika": _ago(24 * 8)[:-1], "Arvo": 12210},
+                {"Paikka_Id": 22, "Aika": _ago(24 * 2)[:-1], "Arvo": 12218},
+                {"Paikka_Id": 22, "Aika": _ago(24)[:-1], "Arvo": 12220},
+            ]
+        },
+    )
+    aioclient_mock.get(
+        f"{HYDRO}/VedenkTasoTieto",
+        json={"value": [{"TasoKoordinaatisto": "N2000", "Tasokorjaus": 15}]},
     )
 
 

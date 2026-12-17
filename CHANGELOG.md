@@ -2,6 +2,13 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.4.0
+
+### 🏞️ Real water level for lakes
+- By a lake, the water level now comes from the nearest SYKE lake station (converted to N2000) instead of a far-away sea gauge. The card shows it in metres with the change over 24 h and 7 days, and a 7-day chart.
+- New option **Water body**: automatic (default), sea or lake.
+- Lake levels are daily values; on a lake the pier height is given in cm N2000.
+
 ## 1.3.3
 
 ### 💧 "Water level" instead of "Sea level"
