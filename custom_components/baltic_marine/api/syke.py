@@ -14,9 +14,11 @@ Licence: CC BY 4.0 (Finnish Environment Institute SYKE)
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+import json
 import logging
 from typing import Any
 
@@ -198,7 +200,7 @@ class SykeClient:
             async with self._session.get(url, params=params, timeout=REQUEST_TIMEOUT) as resp:
                 if resp.status >= 400:
                     raise SykeError(f"SYKE returned HTTP {resp.status}")
-                return await resp.json(content_type=None)
+                return await asyncio.to_thread(json.loads, await resp.read())
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise SykeError(str(err)) from err
 

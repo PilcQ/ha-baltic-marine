@@ -11,6 +11,7 @@ be hard-coded.
 
 from __future__ import annotations
 
+import asyncio
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -169,7 +170,7 @@ class FmiClient:
                     raise FmiError(f"FMI returned HTTP {resp.status} for {query_id}")
         except (aiohttp.ClientError, TimeoutError) as err:
             raise FmiError(str(err)) from err
-        return parse_simple(text)
+        return await asyncio.to_thread(parse_simple, text)
 
     async def async_mareograph_observations(self, hours: int = 3) -> list[Series]:
         """Sea level and water temperature from all FMI mareographs."""

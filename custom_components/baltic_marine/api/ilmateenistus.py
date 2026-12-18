@@ -16,6 +16,7 @@ elsewhere in this integration:
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 import logging
 import math
@@ -130,6 +131,6 @@ class IlmateenistusClient:
                 text = await resp.text()
         except (aiohttp.ClientError, TimeoutError) as err:
             raise IlmateenistusError(str(err)) from err
-        series = parse_observations(text, now)
+        series = await asyncio.to_thread(parse_observations, text, now)
         self._cache = (now, series)
         return series
