@@ -2,6 +2,11 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.2
+
+### 🗺️ Vessel map card fits its space
+- In the sections view the map now fills the whole card, with no empty space below it. Make the card taller or shorter by dragging its size in the dashboard editor.
+
 ## 1.7.1
 
 ### 🗺️ Vessel map card fixes
