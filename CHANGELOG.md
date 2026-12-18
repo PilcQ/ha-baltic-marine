@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.6.2
+
+### 🔔 Ready-made notifications
+- Two blueprints that you can import with one button, no YAML needed: **vessel nearby** (choose by location, name or ship type) and **water close to the pier**. See [Automation examples](https://github.com/PilcQ/ha-baltic-marine#-automation-examples).
+- The integration itself works as before.
+
 ## 1.6.1
 
 ### ⚡ Lighter updates
