@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.3
+
+### 🗺️ Vessel map card: map tiles load again
+- OpenStreetMap blocked the map tiles ("403 Access blocked") because Home Assistant does not tell other sites which page is asking. The card now sends only your Home Assistant address (no page path) with the tile requests, as OpenStreetMap's tile usage policy requires.
+- After updating, reload the dashboard (Ctrl + Shift + R) so the browser drops the old card and the blocked tiles.
+
 ## 1.7.2
 
 ### 🗺️ Vessel map card fits its space
