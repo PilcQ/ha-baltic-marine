@@ -2,6 +2,16 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.1
+
+### 🗺️ Vessel map card fixes
+- The background map now comes from OpenStreetMap. The map service used in 1.7.0 started to require an API key and showed a watermark over the map.
+- The dark map is made from the same map, so it follows your theme without a key.
+- New option `tile_url` for your own tile server.
+- Names no longer pile on top of each other in a busy harbour: they are shown where they fit, the nearest and moving vessels first.
+- A vessel that is not moving no longer shows a course, and ETAs left far in the past are hidden.
+- README: screenshot of the map card.
+
 ## 1.7.0
 
 ### 🗺️ Vessel map card
