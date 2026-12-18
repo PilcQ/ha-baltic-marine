@@ -10,6 +10,7 @@ marker (gold ring): ``/baltic_marine/marker/<category>/<direction or still>.svg?
 
 from __future__ import annotations
 
+import asyncio
 from functools import lru_cache
 from http import HTTPStatus
 from pathlib import Path
@@ -99,8 +100,10 @@ class DirectionMarkerView(HomeAssistantView):
                 return web.Response(status=HTTPStatus.NOT_FOUND)
             value = int(direction)
         highlight = request.query.get("highlight") == "1"
+        # The first request of a category reads its file from disk.
+        svg = await asyncio.to_thread(marker_with_arrow, category, value, highlight)
         return web.Response(
-            text=marker_with_arrow(category, value, highlight),
+            text=svg,
             content_type="image/svg+xml",
             headers={"Cache-Control": "public, max-age=604800"},
         )

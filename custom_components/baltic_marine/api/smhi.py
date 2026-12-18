@@ -15,7 +15,9 @@ can pick the nearest station across both countries:
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
+import json
 import logging
 import math
 from typing import Any
@@ -99,7 +101,7 @@ class SmhiClient:
             async with self._session.get(url, timeout=REQUEST_TIMEOUT) as resp:
                 if resp.status >= 400:
                     raise SmhiError(f"SMHI returned HTTP {resp.status} for parameter {parameter}")
-                return await resp.json(content_type=None)
+                return await asyncio.to_thread(json.loads, await resp.read())
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             raise SmhiError(str(err)) from err
 
@@ -117,7 +119,7 @@ class SmhiClient:
                 _LOGGER.debug("SMHI parameter %s failed: %s", parameter, err)
                 errors += 1
                 continue
-            series.extend(parse_station_set(data, param, factor, now))
+            series.extend(await asyncio.to_thread(parse_station_set, data, param, factor, now))
         if errors == len(PARAMETERS):
             raise SmhiError("all SMHI requests failed")
         self._cache = (now, series)

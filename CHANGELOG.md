@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.6.1
+
+### ⚡ Lighter updates
+- Reading sea, wave and weather data, and the map marker files, no longer blocks Home Assistant. The difference is biggest on slow devices such as a Raspberry Pi.
+- A test now fails if slow parsing is ever moved back into the event loop.
+
 ## 1.6.0
 
 ### 📏 Pier height without the maths
