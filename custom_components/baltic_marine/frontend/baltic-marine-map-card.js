@@ -17,7 +17,7 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.7.2";
+const MAP_VERSION = "1.7.3";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
@@ -562,6 +562,9 @@ class BalticMarineMapCard extends HTMLElement {
             img.draggable = false;
             img.className = kind;
             img.decoding = "async";
+            // Home Assistant sends no Referer to other sites ("same-origin"), but the
+            // OpenStreetMap tile usage policy requires one: send the origin only.
+            img.referrerPolicy = "strict-origin-when-cross-origin";
             img.addEventListener("error", () => img.classList.add("missing"));
             img.src =
               kind === "base"
