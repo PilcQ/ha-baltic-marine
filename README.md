@@ -259,6 +259,15 @@ attributes. Turn the feature off in **Configure → Show vessels on the map**.
 
 ## 🤖 Automation examples
 
+Each example is also a **blueprint**: press the import button, choose **Create automation**, pick your phone and save. No YAML needed.
+
+| Blueprint | What it does | Import |
+|---|---|---|
+| [Vessel nearby](blueprints/automation/baltic_marine/vessel_nearby.yaml) | Notifies when a vessel enters the alert zone. Limit it by location, vessel name or ship type. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fvessel_nearby.yaml) |
+| [Water close to the pier](blueprints/automation/baltic_marine/pier_water_level.yaml) | Notifies when the water is, or is forecast to come within 24 h, close to the pier deck. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fpier_water_level.yaml) |
+
+Nothing is sent for changes that happen while Home Assistant is off. If you prefer to write your own, start from these:
+
 ### Ferry close to the pier
 
 ```yaml

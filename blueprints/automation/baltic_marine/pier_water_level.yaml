@@ -1,0 +1,71 @@
+blueprint:
+  name: Baltic Marine – vesi lähellä laituria / water close to the pier
+  description: >-
+    Lähettää puhelimeen ilmoituksen, kun vesi on nousemassa lähelle laiturin kantta nyt
+    tai ennusteen mukaan seuraavan vuorokauden aikana. Vaatii laiturin korkeuden asetuksissa.
+
+
+    Sends a phone notification when the water is, or is forecast to come within 24 hours,
+    close to the pier deck. Needs the pier height in the settings.
+  domain: automation
+  author: PilcQ
+  source_url: https://github.com/PilcQ/ha-baltic-marine/blob/main/blueprints/automation/baltic_marine/pier_water_level.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    flood_sensor:
+      name: Tulvariski / Pier flood risk
+      description: Baltic Marine -paikan binäärisensori. / The binary sensor of a Baltic Marine location.
+      selector:
+        entity:
+          filter:
+            - integration: baltic_marine
+              domain: binary_sensor
+              device_class: moisture
+    notify_device:
+      name: Puhelin / Phone
+      description: Laite, jossa on Home Assistant -sovellus. / The device with the Home Assistant app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    language:
+      name: Ilmoituksen kieli / Notification language
+      default: en
+      selector:
+        select:
+          options:
+            - label: Suomi
+              value: fi
+            - label: English
+              value: en
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  # Vain aito muutos: ei käynnistyksen jälkeen eikä silloin, kun tieto palaa katkon jälkeen.
+  - trigger: state
+    entity_id: !input flood_sensor
+    from: "off"
+    to: "on"
+
+variables:
+  flood_sensor: !input flood_sensor
+  language: !input language
+  now_cm: "{{ state_attr(flood_sensor, 'clearance') }}"
+  min_cm: "{{ state_attr(flood_sensor, 'forecast_min_clearance_24h') }}"
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "🌊 {{ 'Vesi nousee lähelle laituria' if language == 'fi' else 'Water close to the pier' }}"
+    message: >-
+      {% if language == 'fi' %}Laiturin kansi on nyt {{ now_cm | round(0) | int if now_cm is number else '?' }} cm vedenpinnan yläpuolella.
+      {%- if min_cm is number %} Ennusteen mukaan alimmillaan {{ min_cm | round(0) | int }} cm (24 h).{% endif %}
+      {%- else %}The deck is now {{ now_cm | round(0) | int if now_cm is number else '?' }} cm above the water.
+      {%- if min_cm is number %} Lowest in the forecast: {{ min_cm | round(0) | int }} cm (24 h).{% endif %}
+      {%- endif %}
+    data:
+      tag: baltic-marine-pier

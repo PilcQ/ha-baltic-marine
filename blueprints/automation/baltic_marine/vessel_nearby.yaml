@@ -1,0 +1,115 @@
+blueprint:
+  name: Baltic Marine – alus lähellä / vessel nearby
+  description: >-
+    Lähettää puhelimeen ilmoituksen, kun alus tulee hälytysalueelle. Voit rajata
+    ilmoitukset aluksen nimen ja tyypin mukaan, esimerkiksi vain Viking Grace tai
+    vain rahtilaivat ja säiliöalukset.
+
+
+    Sends a phone notification when a vessel enters the alert zone. Choose vessels
+    by name or by type, for example only Viking Grace, or only cargo ships and tankers.
+  domain: automation
+  author: PilcQ
+  source_url: https://github.com/PilcQ/ha-baltic-marine/blob/main/blueprints/automation/baltic_marine/vessel_nearby.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    notify_device:
+      name: Puhelin / Phone
+      description: Laite, jossa on Home Assistant -sovellus. / The device with the Home Assistant app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    locations:
+      name: Paikat / Locations
+      description: Tyhjä = kaikki paikat. / Empty = all locations.
+      default: []
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: baltic_marine
+    names:
+      name: Alusten nimet / Vessel names
+      description: >-
+        Pilkuilla erotettuna, nimen osa riittää, esim. "viking grace, silja". Tyhjä = kaikki.
+        / Separated by commas, part of the name is enough. Empty = all.
+      default: ""
+      selector:
+        text: {}
+    categories:
+      name: Alustyypit / Ship types
+      description: Tyhjä = kaikki. / Empty = all.
+      default: []
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Matkustaja / Passenger
+              value: passenger
+            - label: Rahti / Cargo
+              value: cargo
+            - label: Säiliö / Tanker
+              value: tanker
+            - label: Suurnopeus / High-speed craft
+              value: high_speed
+            - label: Hinaaja / Tug
+              value: tug
+            - label: Kalastus / Fishing
+              value: fishing
+            - label: Purje / Sailing
+              value: sailing
+            - label: Huvi / Pleasure craft
+              value: pleasure
+            - label: Luotsi / Pilot
+              value: pilot
+            - label: Meripelastus / Search and rescue
+              value: search_and_rescue
+            - label: Viranomainen / Authority
+              value: authority
+            - label: Erikoisalus / Special craft
+              value: special
+            - label: Muu / Other
+              value: other
+            - label: Tuntematon / Unknown
+              value: unknown
+
+mode: queued
+max: 20
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: baltic_marine_vessel_entered_alert_zone
+
+variables:
+  locations: !input locations
+  names: !input names
+  categories: !input categories
+  # Laitteen tunniste on integraatiomerkinnän tunnus, sama kuin tapahtumassa.
+  entry_ids: >-
+    {{ locations | map('device_attr', 'identifiers') | select | map('list') | map('first') | map('last') | list }}
+  vessel: "{{ trigger.event.data.name or ('MMSI ' ~ trigger.event.data.mmsi) }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ not locations or trigger.event.data.config_entry_id in entry_ids }}"
+  - condition: template
+    value_template: "{{ not categories or trigger.event.data.category in categories }}"
+  - condition: template
+    value_template: >-
+      {% set wanted = (names | string | lower).split(',') | map('trim') | select | list %}
+      {{ not wanted or wanted | select('in', vessel | lower) | list | count > 0 }}
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "🚢 {{ vessel }}"
+    message: >-
+      {{ trigger.event.data.location }}: {{ trigger.event.data.distance_km }} km
+      {%- if trigger.event.data.speed_kn is not none %}, {{ trigger.event.data.speed_kn }} kn{% endif %}
+      {%- if trigger.event.data.destination %} → {{ trigger.event.data.destination }}{% endif %}
+    data:
+      tag: "baltic-marine-{{ trigger.event.data.mmsi }}"
