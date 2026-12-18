@@ -17,7 +17,7 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.7.1";
+const MAP_VERSION = "1.7.2";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
@@ -175,7 +175,8 @@ class BalticMarineMapCard extends HTMLElement {
       this._build();
       if (this.isConnected) this.connectedCallback();
     }
-    this.shadowRoot.querySelector(".map").style.height = `${Number(this._config.height) || 400}px`;
+    // A fixed height in masonry views; in the sections grid the card's rows decide
+    this.shadowRoot.querySelector(".map").style.flexBasis = `${Number(this._config.height) || 400}px`;
     this._view = null;
     this._lastKey = undefined;
     this._tileKey = undefined;
@@ -213,7 +214,8 @@ class BalticMarineMapCard extends HTMLElement {
   }
 
   getGridOptions() {
-    const rows = Math.ceil(((Number(this._config?.height) || 400) + 8) / 64);
+    // A sections row is 56 px with 8 px gaps
+    const rows = Math.max(3, Math.round(((Number(this._config?.height) || 400) + 8) / 64));
     return { columns: 12, min_columns: 4, rows, min_rows: 3 };
   }
 
@@ -705,8 +707,9 @@ const MAP_LABELS = {
 };
 
 const MAP_STYLE = `<style>
-  ha-card { overflow: hidden; height: 100%; }
-  .map { position: relative; overflow: hidden; touch-action: none; user-select: none; cursor: grab;
+  ha-card { overflow: hidden; height: 100%; display: flex; flex-direction: column; }
+  /* In the sections view the grid can give more room than the height: the map takes it */
+  .map { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; cursor: grab;
     background: #aad3df; outline: none; }
   .map.dark { background: #262b30; }
   .map:active { cursor: grabbing; }
