@@ -31,6 +31,9 @@ async def test_setup_and_sensors(hass: HomeAssistant, config_entry, mock_api) ->
     count = hass.states.get("sensor.mokki_vessels_in_range")
     assert count.state == "2"
     assert len(count.attributes["vessels"]) == 2
+    # The vessel map card centres on the location and draws the alert circle
+    assert set(count.attributes["center"]) == {"latitude", "longitude"}
+    assert count.attributes["alert_radius_km"] > 0
 
     nearest = hass.states.get("sensor.mokki_nearest_vessel")
     assert nearest.state == "Viking Grace"
@@ -122,3 +125,8 @@ async def test_card_is_served(hass: HomeAssistant, config_entry, mock_api, hass_
     assert "baltic-marine-card" in await resp.text()
     urls = list(hass.data[DATA_EXTRA_MODULE_URL].urls) + list(hass.data[DATA_EXTRA_JS_URL_ES5].urls)
     assert any(u.startswith("/baltic_marine/baltic-marine-card.js?v=") for u in urls)
+    # The vessel map card too
+    resp = await client.get("/baltic_marine/baltic-marine-map-card.js")
+    assert resp.status == 200
+    assert "baltic-marine-map-card" in await resp.text()
+    assert any(u.startswith("/baltic_marine/baltic-marine-map-card.js?v=") for u in urls)

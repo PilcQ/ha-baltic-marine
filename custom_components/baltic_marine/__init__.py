@@ -30,15 +30,18 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CARD_FILE = "baltic-marine-card.js"
 CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
+MAP_CARD_FILE = "baltic-marine-map-card.js"
+MAP_CARD_URL = f"/{DOMAIN}/{MAP_CARD_FILE}"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the Marine Hub dashboard card and load it on every dashboard."""
+    """Serve the dashboard cards and load them on every dashboard."""
     integration = await async_get_integration(hass, DOMAIN)
     frontend = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(CARD_URL, str(frontend / CARD_FILE), cache_headers=False),
+            StaticPathConfig(MAP_CARD_URL, str(frontend / MAP_CARD_FILE), cache_headers=False),
             # Map markers for the vessel geo_location entities
             StaticPathConfig(MARKER_URL, str(frontend / "markers"), cache_headers=True),
         ]
@@ -46,6 +49,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.http.register_view(DirectionMarkerView())
     # Version query busts the browser cache after an update
     add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
+    add_extra_js_url(hass, f"{MAP_CARD_URL}?v={integration.version}")
     return True
 
 

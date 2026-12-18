@@ -70,6 +70,13 @@ class BalticMarineSensorDescription(SensorEntityDescription):
 def _list_attrs(coordinator: AisCoordinator, data: AisData) -> dict[str, Any]:
     return {
         "radius_km": coordinator.radius_km,
+        # For the vessel map card: centre and circles of the map
+        "alert_radius_km": coordinator.alert_radius_km,
+        "min_speed_kn": coordinator.min_speed,
+        "center": {
+            "latitude": round(coordinator.latitude, 5),
+            "longitude": round(coordinator.longitude, 5),
+        },
         "vessels": [v.as_dict() for v in data.vessels[:MAX_VESSELS_IN_ATTRIBUTES]],
     }
 

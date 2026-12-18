@@ -2,6 +2,16 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.0
+
+### 🗺️ Vessel map card
+- A new dashboard card, **Baltic Marine vessel map** (`custom:baltic-marine-map-card`), shows a map of your location with every vessel in range. It comes with the integration: just add it from **Add card**.
+- Ship markers with the direction of travel and the vessel's name, the nearest vessel in a gold ring, and a wake behind moving vessels.
+- Tap a vessel for its speed, course, destination, ETA, distance and length.
+- Sea marks from OpenSeaMap (buoys, lights, fairways), the search radius and the alert radius on the map.
+- Drag, zoom and jump back to your location. Light or dark map follows your theme. English and Finnish.
+- The *Vessels in range* sensor has new attributes for the card: `center`, `alert_radius_km` and `min_speed_kn`.
+
 ## 1.6.2
 
 ### 🔔 Ready-made notifications

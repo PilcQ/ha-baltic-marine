@@ -62,6 +62,7 @@ Setup checks that your location is inside this area. Other Baltic countries are 
 - [Entities](#-entities)
 - [Marine Hub card](#-marine-hub-card)
 - [Vessels on the map](#-vessels-on-the-map)
+- [Vessel map card](#️-vessel-map-card)
 - [Automation examples](#-automation-examples)
 - [Data sources](#-data-sources)
 - [Roadmap](#-roadmap)
@@ -257,6 +258,43 @@ attributes. Turn the feature off in **Configure → Show vessels on the map**.
 >       - geo_location.*
 > ```
 
+## 🗺️ Vessel map card
+
+A second card, **Baltic Marine vessel map**, draws a sea chart of your location with every
+vessel in range on it. It comes with the integration, so there is nothing more to install:
+pick it from **Add card**, or paste this:
+
+```yaml
+type: custom:baltic-marine-map-card
+```
+
+- The map opens centred on your location (pier) and zoomed so that the whole search radius fits.
+  The dashed circle is the search radius, the orange one the alert radius.
+- Each vessel has the same ship marker as on the Home Assistant map, with an arrow for the
+  direction of travel and its name beside it. The nearest vessel has the **gold ring**.
+- Moving vessels leave a **wake** that shows where they have come from since the dashboard was opened.
+- Tap a vessel to see its speed, course, destination, ETA, distance and length. **Details** opens
+  the vessel's map entity.
+- **Sea marks** from OpenSeaMap (buoys, lights, fairways) are drawn on top of the map.
+- Drag to move, use **+ / −** (or double-tap, pinch, or Ctrl + mouse wheel) to zoom, and the
+  target button to go back to your location. Plain scrolling still scrolls the dashboard.
+- Light or dark map follows your theme.
+
+| Option | Default | |
+| --- | --- | --- |
+| `device_id` | first location | Which Baltic Marine location to show |
+| `height` | `400` | Height of the map in pixels |
+| `zoom` | fits the radius | Fixed zoom level, 3–17 |
+| `theme` | `auto` | `auto`, `light` or `dark` map |
+| `seamarks` | `true` | OpenSeaMap sea marks on top |
+| `labels` | `true` | Vessel names beside the markers |
+| `trails` | `true` | Wakes of moving vessels |
+| `show_radius` | `true` | Search and alert radius circles |
+
+The card shows all vessels when **Show vessels on the map** is on (the default). With it off, it
+shows the 25 nearest from the *Vessels in range* sensor. The background map is loaded from CARTO
+and the sea marks from OpenSeaMap, so the browser showing the dashboard needs internet access.
+
 ## 🤖 Automation examples
 
 Each example is also a **blueprint**: press the import button, choose **Create automation**, pick your phone and save. No YAML needed.
@@ -331,6 +369,8 @@ automation:
 | [SMHI open data](https://opendata.smhi.se/apidocs/ocobs/) | Swedish coastal stations: sea level (vs. mean water), water temperature, wave height | CC BY 4.0 |
 | [Estonian Environment Agency (Ilmateenistus)](https://www.ilmateenistus.ee/ilma_andmed/xml/observations.php) | Estonian coastal stations: sea level (vs. EH2000), water temperature | Open data, attribution: Keskkonnaagentuur |
 | [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) | Sea level (mareographs and forecast), wave buoys, WAM wave forecast, Harmonie wind forecast, water temperature | CC BY 4.0 |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) via [CARTO](https://carto.com/attributions) | Background map of the vessel map card | ODbL (map data) |
+| [OpenSeaMap](https://www.openseamap.org) | Sea marks on the vessel map card | CC BY-SA 2.0 |
 
 AIS coverage comes from Fintraffic's Finnish receiver network: the Gulf of Finland, the
 Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Proper.
@@ -371,6 +411,7 @@ When you report a problem, you can attach the diagnostics: the menu (⋮) of the
 - [x] 1.2: Estonian north coast stations (sea level, water temperature)
 - [x] 1.3: Vessels on the Home Assistant map
 - [x] 1.4: Lake water levels (SYKE) for lake locations
+- [x] 1.7: Vessel map card with sea marks and wakes
 - [ ] Next: the rest of the Baltic (Sweden south, Estonia west coast, Latvia, Germany, Denmark, Poland)
 
 <details>
