@@ -8,6 +8,7 @@
  *   zoom: <optional, 3-17; default fits the search radius>
  *   theme: auto          # auto | light | dark
  *   seamarks: true       # OpenSeaMap buoys, lights and fairways on top
+ *   tile_url: <optional, own raster tiles: https://.../{z}/{x}/{y}.png>
  *   labels: true         # vessel names next to the markers
  *   trails: true         # wake of each vessel since the dashboard was opened
  *   show_radius: true    # search radius and alert radius circles
@@ -16,14 +17,15 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.7.0";
+const MAP_VERSION = "1.7.1";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 17;
 const TRAIL_POINTS = 40;
 const MARKER_SIZE = 30;
-const ATTR_BASE = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTR_BASE = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const ATTR_SEA = ' © <a href="https://www.openseamap.org" target="_blank" rel="noopener">OpenSeaMap</a>';
 const ATTR_AIS = " · AIS: Fintraffic / digitraffic.fi";
 
@@ -126,6 +128,7 @@ class BalticMarineMapCard extends HTMLElement {
             { name: "zoom", selector: { number: { min: MIN_ZOOM, max: MAX_ZOOM, mode: "box" } } },
           ],
         },
+        { name: "tile_url", selector: { text: {} } },
         {
           name: "theme",
           selector: { select: { mode: "dropdown", options: ["auto", "light", "dark"] } },
@@ -529,19 +532,20 @@ class BalticMarineMapCard extends HTMLElement {
     root.querySelector(".zout").title = this._t("zoom_out");
     root.querySelector(".home").title = this._t("recenter");
     map.classList.toggle("dark", this._dark());
+    map.classList.toggle("own-tiles", Boolean(this._config.tile_url));
   }
 
   _drawTiles(view, c, w, h) {
     const layer = this.shadowRoot.querySelector(".tiles");
     const z = view.z;
     const n = 2 ** z;
-    const style = this._dark() ? "dark_all" : "light_all";
+    const baseUrl = this._config.tile_url || OSM_TILES;
     const x0 = Math.floor((c.x - w / 2) / TILE);
     const x1 = Math.floor((c.x + w / 2) / TILE);
     const y0 = Math.max(0, Math.floor((c.y - h / 2) / TILE));
     const y1 = Math.min(n - 1, Math.floor((c.y + h / 2) / TILE));
     const want = new Set();
-    const layers = [["base", style]];
+    const layers = [["base", baseUrl]];
     if (this._config.seamarks) layers.push(["sea", "seamark"]);
     for (let tx = x0; tx <= x1; tx++) {
       for (let ty = y0; ty <= y1; ty++) {
@@ -557,10 +561,9 @@ class BalticMarineMapCard extends HTMLElement {
             img.className = kind;
             img.decoding = "async";
             img.addEventListener("error", () => img.classList.add("missing"));
-            const sub = "abcd"[(tx + ty) & 3];
             img.src =
               kind === "base"
-                ? `https://${sub}.basemaps.cartocdn.com/${name}/${z}/${wx}/${ty}.png`
+                ? name.replace("{z}", z).replace("{x}", wx).replace("{y}", ty).replace("{s}", "abc"[(tx + ty) % 3])
                 : `https://tiles.openseamap.org/seamark/${z}/${wx}/${ty}.png`;
             this._tiles.set(key, img);
             layer.appendChild(img);
@@ -612,6 +615,25 @@ class BalticMarineMapCard extends HTMLElement {
     const map = root.querySelector(".map");
     const w = map.clientWidth;
     const h = map.clientHeight;
+    // Names where they fit: selected, nearest and moving vessels first, no overlaps
+    const labelled = new Set();
+    if (this._config.labels) {
+      const placed = [];
+      const rank = (v) => (v.mmsi === this._selected ? 0 : v.nearest ? 1 : v.direction !== null ? 2 : 3);
+      const order = [...d.vessels].sort((a, b) => rank(a) - rank(b) || (a.distance_km ?? 0) - (b.distance_km ?? 0));
+      for (const v of order) {
+        const s = this._toScreen(v.latitude, v.longitude);
+        const r = { x0: s.x + MARKER_SIZE / 2, y0: s.y - 10, x1: s.x + MARKER_SIZE / 2 + 14 + 6.6 * String(v.name).length, y1: s.y + 10 };
+        const markerHit = (m) => {
+          const ms = this._toScreen(m.latitude, m.longitude);
+          return m !== v && ms.x + 12 > r.x0 && ms.x - 12 < r.x1 && ms.y + 12 > r.y0 && ms.y - 12 < r.y1;
+        };
+        if (placed.some((p) => r.x0 < p.x1 && r.x1 > p.x0 && r.y0 < p.y1 && r.y1 > p.y0)) continue;
+        if (rank(v) > 1 && d.vessels.some(markerHit)) continue;
+        placed.push(r);
+        labelled.add(v.mmsi);
+      }
+    }
     // Nearest last, so it is drawn on top
     const vessels = [...d.vessels].sort((a, b) => (b.distance_km ?? 0) - (a.distance_km ?? 0));
     layer.innerHTML = vessels
@@ -619,7 +641,7 @@ class BalticMarineMapCard extends HTMLElement {
         const s = this._toScreen(v.latitude, v.longitude);
         if (s.x < -50 || s.y < -50 || s.x > w + 50 || s.y > h + 50) return "";
         const sel = v.mmsi === this._selected ? " selected" : "";
-        const label = this._config.labels ? `<span class="label">${mesc(v.name)}</span>` : "";
+        const label = labelled.has(v.mmsi) ? `<span class="label">${mesc(v.name)}</span>` : "";
         return `<div class="vessel${sel}${v.nearest ? " nearest" : ""}" data-mmsi="${mesc(v.mmsi)}"
             style="transform: translate(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px)" title="${mesc(v.name)}">
             <img src="${mesc(v.marker)}" alt="${mesc(this._t(`cat.${v.category || "unknown"}`))}" draggable="false">${label}</div>`;
@@ -631,11 +653,13 @@ class BalticMarineMapCard extends HTMLElement {
       return;
     }
     const s = this._toScreen(v.latitude, v.longitude);
+    // AIS ETAs are typed in by the crew and often left at a default far in the past
+    const eta = v.eta && new Date(v.eta).getTime() > Date.now() - 86400000 ? this._time(v.eta) : null;
     const rows = [
       [this._t("speed"), fmt(v.speed_kn) !== null ? `${fmt(v.speed_kn)} kn` : null],
-      [this._t("course"), fmt(v.course ?? v.heading, 0) !== null ? `${fmt(v.course ?? v.heading, 0)}°` : null],
+      [this._t("course"), v.direction !== null ? `${fmt(v.direction, 0)}°` : null],
       [this._t("destination"), v.destination],
-      [this._t("eta"), v.eta ? this._time(v.eta) : null],
+      [this._t("eta"), eta],
       [this._t("distance"), fmt(v.distance_km, 2) !== null ? `${fmt(v.distance_km, 2)} km` : null],
       [this._t("length"), v.length_m ? `${v.length_m} m` : null],
     ].filter(([, val]) => val !== null && val !== undefined && val !== "");
@@ -677,6 +701,7 @@ const MAP_LABELS = {
   labels: "Vessel names / Alusten nimet",
   trails: "Trails / Vanavedet",
   show_radius: "Radius circles / Säteet",
+  tile_url: "Own map tiles URL (optional) / Oma karttapalvelin",
 };
 
 const MAP_STYLE = `<style>
@@ -688,6 +713,7 @@ const MAP_STYLE = `<style>
   .tiles, .markers, .overlay { position: absolute; inset: 0; }
   .tiles img { position: absolute; top: 0; left: 0; width: ${TILE}px; height: ${TILE}px; pointer-events: none; }
   .tiles img.missing { visibility: hidden; }
+  .map.dark:not(.own-tiles) .tiles img.base { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
   .overlay { width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   .radius { fill: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
     stroke: var(--primary-color, #03a9f4); stroke-width: 1.5; stroke-dasharray: 6 5; }

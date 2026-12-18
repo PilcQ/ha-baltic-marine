@@ -268,6 +268,8 @@ pick it from **Add card**, or paste this:
 type: custom:baltic-marine-map-card
 ```
 
+<p align="center"><img src="docs/map-card.png" alt="Vessel map card off Helsinki with ship markers, names, sea marks and the search radius" width="640"><br><sub>Vessels off Helsinki (live AIS data). Map data © OpenStreetMap contributors, sea marks © OpenSeaMap</sub></p>
+
 - The map opens centred on your location (pier) and zoomed so that the whole search radius fits.
   The dashed circle is the search radius, the orange one the alert radius.
 - Each vessel has the same ship marker as on the Home Assistant map, with an arrow for the
@@ -279,6 +281,7 @@ type: custom:baltic-marine-map-card
 - Drag to move, use **+ / −** (or double-tap, pinch, or Ctrl + mouse wheel) to zoom, and the
   target button to go back to your location. Plain scrolling still scrolls the dashboard.
 - Light or dark map follows your theme.
+- Names are shown where they fit, so a busy harbour stays readable. Tap a marker to see the rest.
 
 | Option | Default | |
 | --- | --- | --- |
@@ -287,13 +290,15 @@ type: custom:baltic-marine-map-card
 | `zoom` | fits the radius | Fixed zoom level, 3–17 |
 | `theme` | `auto` | `auto`, `light` or `dark` map |
 | `seamarks` | `true` | OpenSeaMap sea marks on top |
+| `tile_url` | OpenStreetMap | Your own raster tile server, e.g. `https://example.com/{z}/{x}/{y}.png` |
 | `labels` | `true` | Vessel names beside the markers |
 | `trails` | `true` | Wakes of moving vessels |
 | `show_radius` | `true` | Search and alert radius circles |
 
 The card shows all vessels when **Show vessels on the map** is on (the default). With it off, it
-shows the 25 nearest from the *Vessels in range* sensor. The background map is loaded from CARTO
-and the sea marks from OpenSeaMap, so the browser showing the dashboard needs internet access.
+shows the 25 nearest from the *Vessels in range* sensor. The background map is loaded from
+OpenStreetMap and the sea marks from OpenSeaMap, so the browser showing the dashboard needs
+internet access.
 
 ## 🤖 Automation examples
 
@@ -369,7 +374,7 @@ automation:
 | [SMHI open data](https://opendata.smhi.se/apidocs/ocobs/) | Swedish coastal stations: sea level (vs. mean water), water temperature, wave height | CC BY 4.0 |
 | [Estonian Environment Agency (Ilmateenistus)](https://www.ilmateenistus.ee/ilma_andmed/xml/observations.php) | Estonian coastal stations: sea level (vs. EH2000), water temperature | Open data, attribution: Keskkonnaagentuur |
 | [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) | Sea level (mareographs and forecast), wave buoys, WAM wave forecast, Harmonie wind forecast, water temperature | CC BY 4.0 |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright) via [CARTO](https://carto.com/attributions) | Background map of the vessel map card | ODbL (map data) |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Background map of the vessel map card | ODbL |
 | [OpenSeaMap](https://www.openseamap.org) | Sea marks on the vessel map card | CC BY-SA 2.0 |
 
 AIS coverage comes from Fintraffic's Finnish receiver network: the Gulf of Finland, the
