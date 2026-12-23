@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.4
+
+### 🌐 README
+- README: a link to an illustrated introduction in Finnish at [Kulppa Labs](https://www.kulppalabs.fi/home-assistant/baltic-marine/).
+- The integration itself works as before.
+
 ## 1.7.3
 
 ### 🗺️ Vessel map card: map tiles load again

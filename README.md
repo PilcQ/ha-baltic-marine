@@ -28,6 +28,8 @@
 
 <p align="center"><img src="docs/card.png" alt="Baltic Marine dashboard card" width="420"><br><sub>Marine Hub card (sample data)</sub></p>
 
+> 🌐 **Suomeksi, kuvien kanssa:** [mitä integraatio tekee ja miten saat sen käyttöön](https://www.kulppalabs.fi/home-assistant/baltic-marine/) · *Introduction in Finnish at Kulppa Labs*
+
 ## ✨ What it answers
 
 | | Question | How |
@@ -437,6 +439,8 @@ those notes and attaches `baltic_marine.zip`.
 </details>
 
 ## 💬 Support
+
+More integrations and phone apps for Finland: [Kulppa Labs](https://www.kulppalabs.fi/home-assistant/).
 
 - 🐛 Found a bug or have an idea? [Open an issue](https://github.com/PilcQ/ha-baltic-marine/issues).
 - 💬 Questions and discussion: [GitHub Discussions](https://github.com/PilcQ/ha-baltic-marine/discussions).
