@@ -2,6 +2,11 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.5
+
+### 🐛 Fixed
+- The dashboard card could show "Custom element doesn't exist" when Home Assistant was opened. The card now waits until Home Assistant is ready.
+
 ## 1.7.4
 
 ### 🌐 README

@@ -17,7 +17,7 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.7.3";
+const MAP_VERSION = "1.7.5";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
@@ -769,7 +769,8 @@ const MAP_STYLE = `<style>
   [hidden] { display: none !important; }
 </style>`;
 
-if (!customElements.get("baltic-marine-map-card")) {
+const registerCard = () => {
+  if (customElements.get("baltic-marine-map-card")) return;
   customElements.define("baltic-marine-map-card", BalticMarineMapCard);
   window.customCards = window.customCards || [];
   window.customCards.push({
@@ -780,4 +781,12 @@ if (!customElements.get("baltic-marine-map-card")) {
     documentationURL: "https://github.com/PilcQ/ha-baltic-marine#%EF%B8%8F-vessel-map-card",
   });
   console.info(`%c BALTIC-MARINE-MAP-CARD %c v${MAP_VERSION} `, "color:#fff;background:#01579b", "color:#01579b");
+};
+
+// Home Assistant swaps window.customElements for its own registry while it starts, and a
+// card defined before that is lost ("Custom element doesn't exist"). So wait for the app.
+if (document.querySelector("home-assistant") && !customElements.get("home-assistant")) {
+  customElements.whenDefined("home-assistant").then(registerCard);
+} else {
+  registerCard();
 }

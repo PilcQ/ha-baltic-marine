@@ -11,7 +11,7 @@
  *   show_algae: true
  */
 
-const VERSION = "1.4.0";
+const VERSION = "1.7.5";
 const DOMAIN = "baltic_marine";
 
 const TEXT = {
@@ -549,7 +549,8 @@ const STYLE = `<style>
   @media (max-width: 420px) { .grid { grid-template-columns: repeat(2, 1fr); } }
 </style>`;
 
-if (!customElements.get("baltic-marine-card")) {
+const registerCard = () => {
+  if (customElements.get("baltic-marine-card")) return;
   customElements.define("baltic-marine-card", BalticMarineCard);
   window.customCards = window.customCards || [];
   window.customCards.push({
@@ -560,4 +561,12 @@ if (!customElements.get("baltic-marine-card")) {
     documentationURL: "https://github.com/PilcQ/ha-baltic-marine",
   });
   console.info(`%c BALTIC-MARINE-CARD %c v${VERSION} `, "color:#fff;background:#0277bd", "color:#0277bd");
+};
+
+// Home Assistant swaps window.customElements for its own registry while it starts, and a
+// card defined before that is lost ("Custom element doesn't exist"). So wait for the app.
+if (document.querySelector("home-assistant") && !customElements.get("home-assistant")) {
+  customElements.whenDefined("home-assistant").then(registerCard);
+} else {
+  registerCard();
 }
