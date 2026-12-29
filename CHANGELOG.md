@@ -2,6 +2,12 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.6
+
+### 🔒 Privacy
+- The diagnostics file no longer has details that could be used to work out your location: the distance, bearing and closest approach of the vessels, the name you gave the location, the name of the water temperature station, the pier height, and the water level on lakes.
+- If you have shared a diagnostics file in public, for example in an issue, consider removing it.
+
 ## 1.7.5
 
 ### 🐛 Fixed
