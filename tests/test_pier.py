@@ -240,13 +240,17 @@ async def test_reconfigure_without_measuring_is_noticed(hass: HomeAssistant, moc
 
 
 async def test_diagnostics_hide_the_lake(hass: HomeAssistant, mock_api) -> None:
-    """The reference names the lake, so it is left out of the diagnostics."""
+    """Neither names nor levels in the diagnostics tell which lake it is."""
     from custom_components.baltic_marine.diagnostics import async_get_config_entry_diagnostics
 
     entry = await _set_up(
         hass, _entry(LAKE, {CONF_PIER_HEIGHT: 12300.0, CONF_PIER_REFERENCE: OULUJARVI})
     )
-    assert "Oulujärvi" not in str((await async_get_config_entry_diagnostics(hass, entry))["entry"])
+    assert entry.runtime_data.weather.data.lake is not None
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert "Oulujärvi" not in str(diag)
+    assert "12300" not in str(diag)
+    assert diag["weather"]["sea_level_cm"] == "**REDACTED**"
 
 
 def test_translations_have_the_same_keys() -> None:

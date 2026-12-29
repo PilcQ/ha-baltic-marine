@@ -398,7 +398,8 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 | The card does not show up | Reload the page without the cache (Ctrl+F5), or restart the mobile app. |
 
 When you report a problem, you can attach the diagnostics: the menu (⋮) of the location →
-**Download diagnostics**. The coordinates are removed from the file.
+**Download diagnostics**. The coordinates, and other details that
+could be used to work out your location, are removed from the file.
 
 ## 🗑️ Removal
 

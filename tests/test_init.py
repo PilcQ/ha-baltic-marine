@@ -109,7 +109,29 @@ async def test_diagnostics_redacts_location(hass: HomeAssistant, config_entry, m
     await hass.async_block_till_done()
     diag = await async_get_config_entry_diagnostics(hass, config_entry)
     assert diag["entry"]["data"]["latitude"] == "**REDACTED**"
+    assert diag["entry"]["data"]["name"] == "**REDACTED**"
     assert diag["vessel_count"] == 2
+    assert [v["mmsi"] for v in diag["sample"]] == sorted(v["mmsi"] for v in diag["sample"])
+    # AIS positions are public, so nothing measured from the home may be left
+    assert len(diag["sample"]) == 2
+    for vessel in diag["sample"]:
+        assert set(vessel) == {
+            "mmsi",
+            "name",
+            "category",
+            "ship_type",
+            "destination",
+            "eta",
+            "imo",
+            "call_sign",
+            "length_m",
+            "draught_m",
+            "speed_kn",
+            "course",
+            "heading",
+            "nav_status",
+            "last_seen",
+        }
 
 
 async def test_card_is_served(hass: HomeAssistant, config_entry, mock_api, hass_client) -> None:
