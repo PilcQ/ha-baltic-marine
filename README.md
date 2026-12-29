@@ -280,6 +280,8 @@ type: custom:baltic-marine-map-card
 - Tap a vessel to see its speed, course, destination, ETA, distance and length. **Details** opens
   the vessel's map entity.
 - **Sea marks** from OpenSeaMap (buoys, lights, fairways) are drawn on top of the map.
+- On a phone one finger moves the map and two fingers zoom it. With `touch_pan: two_fingers` two
+  fingers move the map and one finger scrolls the dashboard.
 - Drag to move, use **+ / −** (or double-tap, pinch, or Ctrl + mouse wheel) to zoom, and the
   target button to go back to your location. Plain scrolling still scrolls the dashboard.
 - Light or dark map follows your theme.
@@ -291,6 +293,7 @@ type: custom:baltic-marine-map-card
 | `height` | `400` | Height of the map in pixels |
 | `zoom` | fits the radius | Fixed zoom level, 3–17 |
 | `theme` | `auto` | `auto`, `light` or `dark` map |
+| `touch_pan` | `one_finger` | `one_finger` or `two_fingers`: how the map is moved on a phone |
 | `seamarks` | `true` | OpenSeaMap sea marks on top |
 | `tile_url` | OpenStreetMap | Your own raster tile server, e.g. `https://example.com/{z}/{x}/{y}.png` |
 | `labels` | `true` | Vessel names beside the markers |

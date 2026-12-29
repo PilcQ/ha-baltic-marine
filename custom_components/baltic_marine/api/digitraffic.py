@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+import json
 import logging
 from typing import Any
 
@@ -62,9 +63,12 @@ class DigitrafficAisClient:
                     raise DigitrafficConnectionError(
                         f"Digitraffic returned HTTP {resp.status} for {path}"
                     )
-                return await resp.json(content_type=None)
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise DigitrafficConnectionError(str(err)) from err
+                body = await resp.read()
+                if not body.strip():
+                    return None
+                return await asyncio.to_thread(json.loads, body)
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            raise DigitrafficConnectionError(type(err).__name__) from None
 
     async def async_get_locations(
         self,

@@ -2,6 +2,15 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.7.7
+
+### 🗺️ Vessel map card
+- New option: move the map with two fingers on a phone, so that one finger scrolls the dashboard. One finger still moves the map by default. Two fingers now also drag the map, not only zoom it.
+
+### 🐛 Fixed
+- Responses of the data sources are read and decoded outside Home Assistant's event loop.
+- Error messages in the log no longer contain request addresses, which could include coordinates.
+
 ## 1.7.6
 
 ### 🔒 Privacy

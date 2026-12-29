@@ -17,7 +17,7 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.7.6";
+const MAP_VERSION = "1.7.7";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
@@ -128,6 +128,18 @@ class BalticMarineMapCard extends HTMLElement {
             { name: "zoom", selector: { number: { min: MIN_ZOOM, max: MAX_ZOOM, mode: "box" } } },
           ],
         },
+        {
+          name: "touch_pan",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "one_finger", label: "One finger / Yhdellä sormella" },
+                { value: "two_fingers", label: "Two fingers / Kahdella sormella" },
+              ],
+            },
+          },
+        },
         { name: "tile_url", selector: { text: {} } },
         {
           name: "theme",
@@ -164,6 +176,7 @@ class BalticMarineMapCard extends HTMLElement {
     this._config = {
       height: 400,
       theme: "auto",
+      touch_pan: "one_finger",
       seamarks: true,
       labels: true,
       trails: true,
@@ -177,6 +190,7 @@ class BalticMarineMapCard extends HTMLElement {
     }
     // A fixed height in masonry views; in the sections grid the card's rows decide
     this.shadowRoot.querySelector(".map").style.flexBasis = `${Number(this._config.height) || 400}px`;
+    this.shadowRoot.querySelector(".map").classList.toggle("two-fingers", !this._oneFinger());
     this._view = null;
     this._lastKey = undefined;
     this._tileKey = undefined;
@@ -393,30 +407,52 @@ class BalticMarineMapCard extends HTMLElement {
     this._setupDrag(map);
   }
 
+  /** Whether one finger moves the map on a touch screen (else it scrolls the dashboard). */
+  _oneFinger() {
+    return this._config.touch_pan !== "two_fingers";
+  }
+
   _setupDrag(map) {
     const pointers = new Map();
     let moved = false;
     let pinch = null;
     let downTarget = null;
+    // With two-finger panning the browser may still scroll the page: stop it for two fingers
+    map.addEventListener(
+      "touchmove",
+      (ev) => {
+        if (!this._oneFinger() && ev.touches.length > 1) ev.preventDefault();
+      },
+      { passive: false },
+    );
     map.addEventListener("pointerdown", (ev) => {
       if (ev.target.closest(".controls, .popup, .attr a")) return;
       pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       moved = false;
       downTarget = ev.composedPath()[0];
-      map.setPointerCapture(ev.pointerId);
+      if (ev.pointerType !== "touch" || this._oneFinger()) map.setPointerCapture(ev.pointerId);
       if (pointers.size === 2) {
         const [p1, p2] = [...pointers.values()];
-        pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y) };
+        pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        for (const id of pointers.keys()) map.setPointerCapture(id);
       }
     });
     map.addEventListener("pointermove", (ev) => {
       const prev = pointers.get(ev.pointerId);
       if (!prev) return;
+      // One finger is left to the page when the map is moved with two
+      if (ev.pointerType === "touch" && !this._oneFinger() && pointers.size < 2) return;
       const cur = { x: ev.clientX, y: ev.clientY };
       pointers.set(ev.pointerId, cur);
       if (pointers.size === 2 && pinch) {
         const [p1, p2] = [...pointers.values()];
         const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        const x = (p1.x + p2.x) / 2;
+        const y = (p1.y + p2.y) / 2;
+        // Both fingers moving together drag the map
+        this._panBy(pinch.x - x, pinch.y - y);
+        pinch.x = x;
+        pinch.y = y;
         if (Math.abs(Math.log2(d / pinch.d)) >= 0.6) {
           const r = map.getBoundingClientRect();
           this._zoomBy(d > pinch.d ? 1 : -1, (p1.x + p2.x) / 2 - r.left, (p1.y + p2.y) / 2 - r.top);
@@ -705,6 +741,7 @@ const MAP_LABELS = {
   seamarks: "Sea marks (OpenSeaMap) / Merimerkit",
   labels: "Vessel names / Alusten nimet",
   trails: "Trails / Vanavedet",
+  touch_pan: "Moving the map on a phone / Kartan liikutus puhelimella",
   show_radius: "Radius circles / Säteet",
   tile_url: "Own map tiles URL (optional) / Oma karttapalvelin",
 };
@@ -714,6 +751,7 @@ const MAP_STYLE = `<style>
   /* In the sections view the grid can give more room than the height: the map takes it */
   .map { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; cursor: grab;
     background: #aad3df; outline: none; }
+  .map.two-fingers { touch-action: pan-y; }
   .map.dark { background: #262b30; }
   .map:active { cursor: grabbing; }
   .tiles, .markers, .overlay { position: absolute; inset: 0; }
