@@ -128,9 +128,9 @@ class IlmateenistusClient:
             async with self._session.get(URL, timeout=REQUEST_TIMEOUT) as resp:
                 if resp.status >= 400:
                     raise IlmateenistusError(f"Ilmateenistus returned HTTP {resp.status}")
-                text = await resp.text()
+                text = await asyncio.to_thread((await resp.read()).decode, resp.charset or "utf-8")
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise IlmateenistusError(str(err)) from err
+            raise IlmateenistusError(type(err).__name__) from None
         series = await asyncio.to_thread(parse_observations, text, now)
         self._cache = (now, series)
         return series

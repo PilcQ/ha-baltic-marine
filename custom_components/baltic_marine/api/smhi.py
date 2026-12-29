@@ -103,7 +103,7 @@ class SmhiClient:
                     raise SmhiError(f"SMHI returned HTTP {resp.status} for parameter {parameter}")
                 return await asyncio.to_thread(json.loads, await resp.read())
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            raise SmhiError(str(err)) from err
+            raise SmhiError(type(err).__name__) from None
 
     async def async_observations(self) -> list[Series]:
         """Sea level, water temperature and waves from all Swedish stations."""

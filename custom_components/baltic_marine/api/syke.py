@@ -202,7 +202,7 @@ class SykeClient:
                     raise SykeError(f"SYKE returned HTTP {resp.status}")
                 return await asyncio.to_thread(json.loads, await resp.read())
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
-            raise SykeError(str(err)) from err
+            raise SykeError(type(err).__name__) from None
 
     async def async_algae_observations(
         self, latitude: float, longitude: float, radius_km: float, days: int = 7

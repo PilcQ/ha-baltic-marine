@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import logging
 import math
+import re
 from typing import Any
 import xml.etree.ElementTree as ET
 
@@ -92,7 +93,9 @@ def parse_simple(xml_text: str) -> list[Series]:
     except ET.ParseError as err:
         raise FmiError(f"Invalid XML from FMI: {err}") from err
     if _local(root.tag) == "ExceptionReport":
+        # The text of the report can repeat the requested coordinates: hide them
         text = " ".join(t.strip() for t in root.itertext() if t.strip())
+        text = re.sub(r"-?\d+\.\d+", "x", text)
         raise FmiError(f"FMI exception: {text[:200]}")
 
     by_pos: dict[tuple[float, float], Series] = {}
@@ -165,11 +168,11 @@ class FmiClient:
         }
         try:
             async with self._session.get(WFS_URL, params=query, timeout=REQUEST_TIMEOUT) as resp:
-                text = await resp.text()
+                text = await asyncio.to_thread((await resp.read()).decode, resp.charset or "utf-8")
                 if resp.status >= 400:
                     raise FmiError(f"FMI returned HTTP {resp.status} for {query_id}")
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise FmiError(str(err)) from err
+            raise FmiError(type(err).__name__) from None
         return await asyncio.to_thread(parse_simple, text)
 
     async def async_mareograph_observations(self, hours: int = 3) -> list[Series]:

@@ -73,7 +73,7 @@ async def test_alert_zone_events(hass: HomeAssistant, config_entry, mock_api) ->
     mock_api.get(f"{BASE}/locations", json=data)
     mock_api.get(f"{BASE}/vessels/230629000", json=load("vessel_230629000.json"))
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=2))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert len(left) == 1
     assert left[0].data["name"] == "Viking Grace"
     assert hass.states.get("binary_sensor.mokki_vessel_in_alert_zone").state == "off"
@@ -83,7 +83,7 @@ async def test_alert_zone_events(hass: HomeAssistant, config_entry, mock_api) ->
     mock_api.get(f"{BASE}/locations", json=load("locations.json"))
     mock_api.get(f"{BASE}/vessels/230629000", json=load("vessel_230629000.json"))
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=4))
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert len(entered) == 1
     assert entered[0].data["mmsi"] == 230629000
     assert entered[0].data["location"] == "Mökki"
