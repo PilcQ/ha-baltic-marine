@@ -20,6 +20,6 @@ jobs:
           mv m.json custom_components/baltic_marine/manifest.json
       - name: Zip integration
         run: cd custom_components/baltic_marine && zip -r ../../baltic_marine.zip .
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: baltic_marine.zip
