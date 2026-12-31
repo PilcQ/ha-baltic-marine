@@ -110,6 +110,7 @@ More options under **Configure**:
 | Pier flood warning margin | 10 cm |
 | Cyanobacteria search radius | 20 km |
 | Navigational warning radius | 50 km |
+| Watched area | the search radius around your location (move and resize the circle on the map) |
 | Boating condition look-ahead | 6 h |
 | Boating condition thresholds | see below |
 
@@ -212,6 +213,8 @@ Cyanobacteria are monitored from June to September, so out of season the sensor 
 | `binary_sensor.<name>_vessel_in_abnormal_state` | On when a vessel within the search radius reports trouble over AIS. The `vessels` attribute lists them, and `alert` tells what they report. |
 | `sensor.<name>_navigational_warnings` | Number of Finnish navigational warnings in force within the warning radius (default 50 km). The `warnings` attribute has their texts in English and Finnish, distance and position, and `incidents` counts those about an accident. |
 
+| `sensor.<name>_area_situation` | The most serious thing going on inside the **watched area**, see below. |
+
 | `alert` | Comes from |
 | --- | --- |
 | `aground` | AIS status *aground*, when the vessel is not moving |
@@ -229,6 +232,25 @@ Cyanobacteria are monitored from June to September, so out of season the sensor 
   its English text, so read the warning itself.
 - Vessels in trouble are shown whatever ship types you have chosen in the options.
 - The warnings are read every 15 minutes, and they cover Finnish waters only.
+
+### Area situation
+
+Pick the area on the map under **Configure → Watched area**: move the circle and change its size (at
+most 300 km). It does not have to be around your location, so you can watch for example a fairway or the
+waters you are going to sail. The state is the most serious of these:
+
+| State | Meaning |
+| --- | --- |
+| `distress` | An active emergency transmitter |
+| `aground` | A vessel reports being aground |
+| `not_under_command` | A vessel reports that it can't manoeuvre |
+| `incident` | A navigational warning about an accident |
+| `navigational_warning` | Another navigational warning |
+| `normal` | Nothing reported |
+
+The `situations` attribute lists everything found, and `vessels` and `warnings` have the details. If one
+of the sources can't be read and the other has nothing to tell, the state is *unknown* and not `normal`.
+The map card draws an area of your own as a dotted circle.
 
 **Events** for automations: `baltic_marine_vessel_abnormal_status` and
 `baltic_marine_navigational_warning`. Trouble and warnings that are already there when Home Assistant
@@ -355,6 +377,7 @@ Each example is also a **blueprint**: press the import button, choose **Create a
 | [Vessel nearby](blueprints/automation/baltic_marine/vessel_nearby.yaml) | Notifies when a vessel enters the alert zone. Limit it by location, vessel name or ship type. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fvessel_nearby.yaml) |
 | [Water close to the pier](blueprints/automation/baltic_marine/pier_water_level.yaml) | Notifies when the water is, or is forecast to come within 24 h, close to the pier deck. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fpier_water_level.yaml) |
 | [Trouble at sea](blueprints/automation/baltic_marine/incident_nearby.yaml) | Notifies when a vessel nearby reports being aground or not under command, when a distress transmitter is active, or when a new navigational warning is about an accident. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fincident_nearby.yaml) |
+| [Watched area](blueprints/automation/baltic_marine/area_situation.yaml) | Notifies when the situation of the watched area gets worse: a distress signal, a vessel aground or not under command, or a warning. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Farea_situation.yaml) |
 
 Nothing is sent for changes that happen while Home Assistant is off. If you prefer to write your own, start from these:
 
@@ -484,6 +507,7 @@ could be used to work out your location, are removed from the file.
 - [x] 1.4: Lake water levels (SYKE) for lake locations
 - [x] 1.7: Vessel map card with sea marks and wakes
 - [x] 1.8: Vessels in trouble and navigational warnings
+- [x] 1.9: Watched area picked on the map
 - [ ] Next: the rest of the Baltic (Sweden south, Estonia west coast, Latvia, Germany, Denmark, Poland)
 
 <details>

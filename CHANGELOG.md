@@ -2,6 +2,14 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.9.0
+
+### 🗺️ Watch an area you pick on the map
+- New sensor **Area situation**: the most serious thing going on inside the watched area. The states are distress signal, vessel aground, vessel not under command, incident warning, navigational warning and nothing reported.
+- Pick the area under **Configure → Watched area** by moving and resizing the circle on the map. It can be somewhere else than your location. By default it is the search radius around your location.
+- The vessel map card draws your own area as a dotted circle, with the vessels in trouble and the warnings inside it.
+- New blueprint **Watched area**: a notification when the situation gets worse.
+
 ## 1.8.0
 
 ### ⚠️ Accidents and disruptions at sea

@@ -12,7 +12,7 @@
  *   show_warnings: true   # vessels in trouble and navigational warnings
  */
 
-const VERSION = "1.8.0";
+const VERSION = "1.9.0";
 const DOMAIN = "baltic_marine";
 
 const TEXT = {

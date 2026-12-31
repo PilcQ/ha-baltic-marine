@@ -32,6 +32,7 @@ CONF_GUST_WARNING: Final = "gust_warning"
 CONF_WAVE_WINDY: Final = "wave_windy"
 CONF_WAVE_WARNING: Final = "wave_warning"
 CONF_WARNING_RADIUS: Final = "warning_radius"
+CONF_WATCH_AREA: Final = "watch_area"
 
 # Defaults
 DEFAULT_RADIUS_KM: Final = 10.0
@@ -71,6 +72,7 @@ COASTAL_FORECAST_KM: Final = 30.0
 # A pier this far above or below the water was given against another reference
 MAX_PLAUSIBLE_CLEARANCE_CM: Final = 1000.0
 MAX_RADIUS_KM: Final = 100.0
+MAX_WATCH_AREA_KM: Final = 300.0
 
 METADATA_TTL: Final = timedelta(hours=6)
 METADATA_MISS_TTL: Final = timedelta(hours=1)

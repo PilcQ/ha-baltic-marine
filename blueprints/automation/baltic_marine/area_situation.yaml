@@ -1,0 +1,117 @@
+blueprint:
+  name: Baltic Marine – valvotun alueen tilanne / watched area
+  description: >-
+    Lähettää puhelimeen ilmoituksen, kun valvottavalta alueelta tulee hätäsignaali, tieto
+    karille ajaneesta tai ohjailukyvyttömästä aluksesta tai merivaroitus. Alue valitaan
+    kartalta integraation asetuksissa. Älä käytä tätä hätätilanteiden seurantaan.
+
+
+    Sends a phone notification when there is a distress signal, a vessel aground or not under
+    command, or a navigational warning inside the watched area. Pick the area on the map in
+    the options of the integration. Not for emergency monitoring.
+  domain: automation
+  author: PilcQ
+  source_url: https://github.com/PilcQ/ha-baltic-marine/blob/main/blueprints/automation/baltic_marine/area_situation.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    situation_sensor:
+      name: Alueen tilanne / Area situation
+      description: Baltic Marine -paikan anturi. / The sensor of a Baltic Marine location.
+      selector:
+        entity:
+          filter:
+            - integration: baltic_marine
+              domain: sensor
+              device_class: enum
+    notify_device:
+      name: Puhelin / Phone
+      description: Laite, jossa on Home Assistant -sovellus. / The device with the Home Assistant app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    situations:
+      name: Tilanteet / Situations
+      description: Mistä ilmoitetaan. / What to notify about.
+      default:
+        - distress
+        - aground
+        - not_under_command
+        - incident
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Hätäsignaali / Distress signal
+              value: distress
+            - label: Alus karilla / Vessel aground
+              value: aground
+            - label: Ohjailukyvytön alus / Vessel not under command
+              value: not_under_command
+            - label: Vaaratilanne merivaroituksessa / Incident warning
+              value: incident
+            - label: Muu merivaroitus / Other navigational warning
+              value: navigational_warning
+    language:
+      name: Ilmoituksen kieli / Notification language
+      default: en
+      selector:
+        select:
+          options:
+            - label: Suomi
+              value: fi
+            - label: English
+              value: en
+
+mode: queued
+max: 10
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input situation_sensor
+    not_from:
+      - unknown
+      - unavailable
+    not_to:
+      - unknown
+      - unavailable
+      - normal
+
+variables:
+  situations: !input situations
+  language: !input language
+  names: >-
+    {{ {'distress': 'Hätäsignaali', 'aground': 'Alus karilla (AIS-tila)',
+        'not_under_command': 'Ohjailukyvytön alus (AIS-tila)', 'incident': 'Vaaratilanne',
+        'navigational_warning': 'Merivaroitus'}
+       if language == 'fi' else
+       {'distress': 'Distress signal', 'aground': 'Vessel aground (AIS status)',
+        'not_under_command': 'Vessel not under command (AIS status)', 'incident': 'Incident',
+        'navigational_warning': 'Navigational warning'} }}
+
+conditions:
+  # Muutos lievempään tilanteeseen ei ole uutinen. / A change to a less serious one is not news.
+  - condition: template
+    value_template: >-
+      {% set order = ['distress', 'aground', 'not_under_command', 'incident', 'navigational_warning', 'normal'] %}
+      {{ trigger.from_state is not none and trigger.to_state.state in situations
+         and order.index(trigger.to_state.state) < order.index(trigger.from_state.state) }}
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "⚠️ {{ names[trigger.to_state.state] }}"
+    message: >-
+      {% set a = trigger.to_state.attributes %}
+      {%- if trigger.to_state.state in ['incident', 'navigational_warning'] %}
+      {%- set w = a.warnings | selectattr('incident', 'eq', trigger.to_state.state == 'incident') | first %}
+      {{- (w.text_fi if language == 'fi' else w.text) or w.text or w.text_fi or w.type }}
+      {%- else %}
+      {%- set kinds = ['man_overboard', 'distress_beacon'] if trigger.to_state.state == 'distress' else [trigger.to_state.state] %}
+      {{- a.vessels | selectattr('alert', 'in', kinds) | map(attribute='name') | join(', ') }}
+      {%- endif %}
+    data:
+      tag: "baltic-marine-{{ trigger.entity_id }}"
