@@ -18,7 +18,7 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.8.0";
+const MAP_VERSION = "1.9.0";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
@@ -230,7 +230,7 @@ class BalticMarineMapCard extends HTMLElement {
     this._hass = hass;
     const src = this._source();
     const key = src
-      ? [src.list?.last_updated, src.abnormal?.last_updated, src.warnings?.last_updated, ...src.geo.map((g) => g.last_updated)].join("|")
+      ? [src.list?.last_updated, src.abnormal?.last_updated, src.warnings?.last_updated, src.area?.last_updated, ...src.geo.map((g) => g.last_updated)].join("|")
       : "none";
     if (key === this._lastKey) return;
     this._lastKey = key;
@@ -305,10 +305,11 @@ class BalticMarineMapCard extends HTMLElement {
       name: device?.name_by_user || title,
       abnormal: state("vessel_abnormal_status"),
       warnings: state("navigational_warnings"),
+      area: state("area_situation"),
     };
   }
 
-  _collect({ list, geo, name, abnormal, warnings }) {
+  _collect({ list, geo, name, abnormal, warnings, area }) {
     const a = list.attributes || {};
     const center = a.center || {
       latitude: this._hass.config?.latitude,
@@ -318,7 +319,10 @@ class BalticMarineMapCard extends HTMLElement {
     const vessels = new Map();
     for (const v of a.vessels || []) vessels.set(v.mmsi, { ...v });
     // Vessels in trouble are shown even when the ship type filter leaves them out
-    for (const v of abnormal?.attributes?.vessels || []) vessels.set(v.mmsi, { ...v });
+    for (const s of [area, abnormal]) for (const v of s?.attributes?.vessels || []) vessels.set(v.mmsi, { ...v });
+    const notices = new Map();
+    if (this._config.warnings)
+      for (const s of [area, warnings]) for (const n of s?.attributes?.warnings || []) notices.set(n.id, n);
     for (const g of geo) {
       const at = g.attributes;
       const v = vessels.get(at.mmsi) || { mmsi: at.mmsi };
@@ -361,7 +365,8 @@ class BalticMarineMapCard extends HTMLElement {
       radius: Number(a.radius_km) || 10,
       alert: Number(a.alert_radius_km) || null,
       vessels: [...vessels.values()].filter((v) => Number.isFinite(v.latitude) && Number.isFinite(v.longitude)),
-      warnings: (this._config.warnings && warnings?.attributes?.warnings) || [],
+      warnings: [...notices.values()],
+      area: area?.attributes?.area,
       stale: list.state === "unavailable",
     };
   }
@@ -718,6 +723,13 @@ class BalticMarineMapCard extends HTMLElement {
       parts.push(`<circle class="radius" cx="${o.x}" cy="${o.y}" r="${d.radius * 1000 * ppm}"/>`);
       if (d.alert) parts.push(`<circle class="alert" cx="${o.x}" cy="${o.y}" r="${d.alert * 1000 * ppm}"/>`);
     }
+    // The watched area, unless it is the search radius itself
+    const home = d.area && Math.abs(d.area.latitude - d.lat) < 1e-4 && Math.abs(d.area.longitude - d.lon) < 1e-4;
+    if (this._config.show_radius && d.area && !(home && Math.abs(d.area.radius_km - d.radius) < 0.01)) {
+      const a = this._toScreen(d.area.latitude, d.area.longitude);
+      const r = d.area.radius_km * 1000 * pxPerMetre(d.area.latitude, view.z);
+      parts.push(`<circle class="watch" cx="${a.x}" cy="${a.y}" r="${r}"/>`);
+    }
     for (const n of d.warnings) {
       const cls = `warning${n.incident ? " incident" : ""}${n.id === this._warning ? " selected" : ""}`;
       for (const s of n.shapes || []) {
@@ -911,6 +923,7 @@ const MAP_STYLE = `<style>
     stroke: var(--primary-color, #03a9f4); stroke-width: 1.5; stroke-dasharray: 6 5; }
   .alert { fill: color-mix(in srgb, var(--warning-color, #ffa000) 10%, transparent);
     stroke: var(--warning-color, #ffa000); stroke-width: 1.5; }
+  .watch { fill: none; stroke: #ad1457; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
   .trail { fill: none; stroke: var(--primary-color, #03a9f4); stroke-width: 2; stroke-opacity: 0.55;
     stroke-linecap: round; stroke-linejoin: round; }
   .home-ring { fill: color-mix(in srgb, var(--accent-color, #ff9800) 30%, transparent); stroke: none; }

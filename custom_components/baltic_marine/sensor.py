@@ -14,11 +14,13 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import DEGREE, UnitOfLength, UnitOfSpeed, UnitOfTemperature
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api.syke import AlgaeLevel
+from .area import VESSEL_SITUATION, AreaSituation
 from .const import (
+    ATTRIBUTION,
     ATTRIBUTION_FMI,
     ATTRIBUTION_SYKE,
     ATTRIBUTION_TRAFICOM,
@@ -33,7 +35,7 @@ from .marine import BoatingCondition
 from .markers import marker_url, vessel_direction
 from .models import Vessel
 from .syke_coordinator import NO_OBSERVATIONS, SykeCoordinator, SykeData
-from .warnings_coordinator import WarningsCoordinator
+from .warnings_coordinator import NearbyWarning, WarningsCoordinator
 from .weather_coordinator import MarineWeather, MarineWeatherCoordinator
 
 PARALLEL_UPDATES = 0
@@ -169,6 +171,7 @@ async def async_setup_entry(
     )
     entities.extend(SykeSensor(data.syke, desc) for desc in SYKE_SENSORS)
     entities.append(NavigationalWarningsSensor(data.warnings))
+    entities.append(AreaSituationSensor(data.ais, data.warnings))
     async_add_entities(entities)
 
 
@@ -557,5 +560,94 @@ class NavigationalWarningsSensor(BalticMarineEntity[WarningsCoordinator], Sensor
             "without_position": [
                 {"number": w.number, "text": w.text_en, "text_fi": w.text_fi}
                 for w in data.without_position[:MAX_WARNINGS_IN_ATTRIBUTES]
+            ],
+        }
+
+
+class AreaSituationSensor(BalticMarineEntity[AisCoordinator], SensorEntity):
+    """The most serious thing going on inside the watched area.
+
+    Vessels come from the AIS coordinator and warnings from the warnings coordinator.
+    """
+
+    _attr_attribution = f"{ATTRIBUTION}. {ATTRIBUTION_TRAFICOM}"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [s.value for s in AreaSituation]
+    _unrecorded_attributes = frozenset({"vessels", "warnings"})
+
+    def __init__(self, coordinator: AisCoordinator, warnings: WarningsCoordinator) -> None:
+        """Initialise."""
+        super().__init__(coordinator, "area_situation")
+        self._warnings = warnings
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the warnings too."""
+        await super().async_added_to_hass()
+        self.async_on_remove(self._warnings.async_add_listener(self._handle_warnings))
+
+    @callback
+    def _handle_warnings(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        """One working source is enough to tell about trouble."""
+        return bool(self._vessels is not None or self._area_warnings is not None)
+
+    @property
+    def _vessels(self) -> list[Vessel] | None:
+        return self.coordinator.data.area_abnormal if self.coordinator.last_update_success else None
+
+    @property
+    def _area_warnings(self) -> list[NearbyWarning] | None:
+        return self._warnings.data.area if self._warnings.last_update_success else None
+
+    @property
+    def _situations(self) -> list[AreaSituation]:
+        """Everything going on, the most serious first."""
+        found = {VESSEL_SITUATION[v.alert] for v in self._vessels or [] if v.alert}
+        for near in self._area_warnings or []:
+            found.add(
+                AreaSituation.INCIDENT
+                if near.warning.incident
+                else AreaSituation.NAVIGATIONAL_WARNING
+            )
+        return [s for s in AreaSituation if s in found]
+
+    @property
+    def native_value(self) -> str | None:
+        """The most serious situation. Unknown instead of normal when a source is missing."""
+        if situations := self._situations:
+            return situations[0].value
+        if self._vessels is None or self._area_warnings is None:
+            return None
+        return AreaSituation.NORMAL.value
+
+    @property
+    def icon(self) -> str:
+        """Icon by state."""
+        value = self.native_value
+        if value == AreaSituation.NORMAL:
+            return "mdi:shield-check-outline"
+        return "mdi:shield-off-outline" if value is None else "mdi:alert-octagram"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """What was found and where it was looked for."""
+        area = self.coordinator.area
+        vessels, warnings = self._vessels, self._area_warnings
+        return {
+            "area": {
+                "latitude": round(area.latitude, 5),
+                "longitude": round(area.longitude, 5),
+                "radius_km": round(area.radius_km, 2),
+            },
+            "situations": [s.value for s in self._situations],
+            "vessel_count": None if vessels is None else len(vessels),
+            "warning_count": None if warnings is None else len(warnings),
+            "vessels": [v.as_dict() for v in vessels or []],
+            "warnings": [
+                {**n.as_dict(), "shapes": n.shapes()}
+                for n in (warnings or [])[:MAX_WARNINGS_IN_ATTRIBUTES]
             ],
         }

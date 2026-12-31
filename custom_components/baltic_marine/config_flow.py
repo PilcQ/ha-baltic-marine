@@ -17,6 +17,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
     LocationSelector,
+    LocationSelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -33,6 +34,7 @@ from .api.fmi import FmiClient
 from .api.ilmateenistus import IlmateenistusClient
 from .api.smhi import SmhiClient
 from .api.syke import SykeClient
+from .area import WatchArea
 from .const import (
     CONF_ALERT_RADIUS,
     CONF_ALGAE_RADIUS,
@@ -49,6 +51,7 @@ from .const import (
     CONF_SHIP_CATEGORIES,
     CONF_SHOW_ON_MAP,
     CONF_WARNING_RADIUS,
+    CONF_WATCH_AREA,
     CONF_WATER_BODY,
     CONF_WAVE_WARNING,
     CONF_WAVE_WINDY,
@@ -67,6 +70,7 @@ from .const import (
     DEFAULT_WARNING_RADIUS_KM,
     DOMAIN,
     MAX_RADIUS_KM,
+    MAX_WATCH_AREA_KM,
     MIN_SCAN_INTERVAL_S,
     WATER_BODIES,
     WATER_BODY_AUTO,
@@ -300,8 +304,11 @@ class BalticMarineOptionsFlow(OptionsFlow):
                 user_input[CONF_WAVE_WINDY] > user_input[CONF_WAVE_WARNING]
             ):
                 errors["base"] = "thresholds_order"
+            elif error := self._watch_area_error(user_input):
+                errors[CONF_WATCH_AREA] = error
             else:
                 data = dict(user_input)
+                self._drop_unchanged_area(data, current)
                 above = data.pop(CONF_PIER_ABOVE_WATER, None)
                 if (error := await self._async_pier_options(data, current, above)) is None:
                     return self.async_create_entry(data=data)
@@ -387,6 +394,10 @@ class BalticMarineOptionsFlow(OptionsFlow):
                     CONF_WARNING_RADIUS,
                     default=current.get(CONF_WARNING_RADIUS, DEFAULT_WARNING_RADIUS_KM),
                 ): _num(1, 300, 1, "km"),
+                vol.Optional(
+                    CONF_WATCH_AREA,
+                    description={"suggested_value": WatchArea.from_options(current).as_selector()},
+                ): LocationSelector(LocationSelectorConfig(radius=True)),
                 vol.Required(
                     CONF_FORECAST_HOURS,
                     default=current.get(CONF_FORECAST_HOURS, DEFAULT_FORECAST_HOURS),
@@ -409,6 +420,30 @@ class BalticMarineOptionsFlow(OptionsFlow):
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    @staticmethod
+    def _watch_area_error(user_input: dict[str, Any]) -> str | None:
+        """Check the circle. Returns an error key."""
+        if not (picked := user_input.get(CONF_WATCH_AREA)):
+            return None
+        area = WatchArea.from_selector(picked)
+        if not in_polygon(area.latitude, area.longitude, COVERAGE_AREA):
+            return "area_outside_coverage"
+        if not 0 < area.radius_km <= MAX_WATCH_AREA_KM:
+            return "area_size"
+        return None
+
+    @staticmethod
+    def _drop_unchanged_area(data: dict[str, Any], current: dict[str, Any]) -> None:
+        """Save only an area of its own: the default follows the location and the radius."""
+        if not (picked := data.get(CONF_WATCH_AREA)):
+            return
+        area = WatchArea.from_selector(picked)
+        shown = None if current.get(CONF_WATCH_AREA) else WatchArea.around_location(current)
+        if area.same_as(WatchArea.around_location({**current, **data})) or (
+            shown and area.same_as(shown)
+        ):
+            data.pop(CONF_WATCH_AREA)
 
     async def _async_pier_options(
         self, data: dict[str, Any], current: dict[str, Any], above: float | None

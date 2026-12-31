@@ -68,7 +68,8 @@
           "algae_radius": "Sinilevähavaintojen hakusäde",
           "show_on_map": "Näytä alukset kartalla",
           "water_body": "Vesistö",
-          "warning_radius": "Merivaroitusten hakusäde"
+          "warning_radius": "Merivaroitusten hakusäde",
+          "watch_area": "Valvottava alue"
         },
         "data_description": {
           "pier_above_water": "Helpoin tapa: mittaa vedenpinnasta laiturin kannen yläreunaan senttimetreinä, niin korkeus lasketaan puolestasi. Jätä tyhjäksi, jos nykyinen korkeus säilyy.",
@@ -76,7 +77,8 @@
           "pier_margin": "Tulvariski-anturi syttyy, kun vesi on näin lähellä laiturin kantta (nyt tai 24 h sisällä).",
           "show_on_map": "Lisää hakusäteen alukset Home Assistantin kartalle (karttakortti: geo_location_sources: baltic_marine).",
           "water_body": "Automaattinen valitsee järviaseman, kun paikka on järven rannalla (SYKEn järven vedenkorkeus, N2000), muuten lähimmän meren mareografin.",
-          "warning_radius": "Traficomin voimassa olevat merivaroitukset tältä etäisyydeltä lasketaan mukaan ja piirretään karttakortille."
+          "warning_radius": "Traficomin voimassa olevat merivaroitukset tältä etäisyydeltä lasketaan mukaan ja piirretään karttakortille.",
+          "watch_area": "Siirrä ympyrää kartalla ja muuta sen kokoa. Alueen tilanne -anturi kertoo alueella olevat hätäsignaalit, karilleajot ja merivaroitukset. Oletuksena alue on hakusäde sijaintisi ympärillä."
         }
       }
     },
@@ -84,7 +86,9 @@
       "alert_radius_too_large": "Hälytyssäde ei voi olla hakusädettä suurempi.",
       "thresholds_order": "Tuulinen-rajojen on oltava varoitusrajoja pienempiä.",
       "no_water_level": "Tämän paikan vedenkorkeutta ei saada juuri nyt, joten laiturin korkeutta ei voi laskea. Yritä myöhemmin uudelleen tai jätä kenttä tyhjäksi.",
-      "measure_again": "Merellä ja järvillä on eri nollataso. Mittaa laituri uudelleen: montako senttiä kansi on nyt vedenpinnan yläpuolella?"
+      "measure_again": "Merellä ja järvillä on eri nollataso. Mittaa laituri uudelleen: montako senttiä kansi on nyt vedenpinnan yläpuolella?",
+      "area_outside_coverage": "Valvottavan alueen keskipiste on tuetun alueen ulkopuolella.",
+      "area_size": "Valvottavan alueen säteen on oltava yli 0 ja enintään 300 km."
     }
   },
   "selector": {
@@ -213,6 +217,17 @@
       },
       "navigational_warnings": {
         "name": "Merivaroitukset"
+      },
+      "area_situation": {
+        "name": "Alueen tilanne",
+        "state": {
+          "distress": "Hätäsignaali",
+          "aground": "Alus karilla",
+          "not_under_command": "Ohjailukyvytön alus",
+          "incident": "Vaaratilanne",
+          "navigational_warning": "Merivaroitus",
+          "normal": "Ei ilmoituksia"
+        }
       }
     }
   },

@@ -15,6 +15,7 @@ from homeassistant.util.yaml import load_yaml_dict, substitute
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 
+from custom_components.baltic_marine.area import AreaSituation
 from custom_components.baltic_marine.const import (
     DOMAIN,
     EVENT_NAVIGATIONAL_WARNING,
@@ -230,3 +231,38 @@ async def test_incident_filters(hass: HomeAssistant) -> None:
         "AIS-tila: karilla. Cottage: 3.2 km",
         "Cottage: 5.0 km. ALUS KARILLA",
     ]
+
+
+@pytest.mark.parametrize(
+    ("language", "messages"),
+    [
+        ("en", [("⚠️ Vessel aground (AIS status)", "Example"), ("⚠️ Incident", "SAR")]),
+        ("fi", [("⚠️ Alus karilla (AIS-tila)", "Example"), ("⚠️ Vaaratilanne", "MERIPELASTUS")]),
+    ],
+)
+async def test_area_situation(hass: HomeAssistant, language: str, messages: list) -> None:
+    """Only a turn for the worse notifies, not a restart, a gap or a milder state."""
+    sensor = "sensor.cottage_area_situation"
+    attrs = {
+        "vessels": [{"name": "Example", "alert": "aground"}],
+        "warnings": [
+            {"incident": False, "text": "LIGHT OUT", "text_fi": "VALO"},
+            {"incident": True, "text": "SAR", "text_fi": "MERIPELASTUS"},
+        ],
+    }
+    events = await start(hass, "area_situation.yaml", situation_sensor=sensor, language=language)
+    for state in ("aground", "unavailable", "aground", "unknown", "normal", "navigational_warning"):
+        hass.states.async_set(sensor, state, attrs)
+        await hass.async_block_till_done()
+    assert events == []
+    for state in ("aground", "incident", "normal", "incident"):
+        hass.states.async_set(sensor, state, attrs)
+        await hass.async_block_till_done()
+    assert [(e.data["title"], e.data["message"]) for e in events] == messages
+
+
+def test_area_situations_match_the_integration() -> None:
+    """Every situation but normal can be chosen."""
+    raw = load_yaml_dict(FOLDER / "area_situation.yaml")
+    options = raw["blueprint"]["input"]["situations"]["selector"]["select"]["options"]
+    assert [o["value"] for o in options] == [s.value for s in AreaSituation if s != "normal"]

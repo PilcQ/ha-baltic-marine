@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import DigitrafficAisClient, DigitrafficConnectionError
+from .area import WatchArea
 from .const import (
     ABNORMAL_STATUS_MEMORY,
     CONF_ALERT_RADIUS,
@@ -34,7 +35,7 @@ from .const import (
     METADATA_TTL,
 )
 from .geo import bearing_deg, closest_point_of_approach, haversine_km
-from .models import Vessel, VesselAlert, VesselMetadata
+from .models import Vessel, VesselAlert, VesselLocation, VesselMetadata, vessel_alert
 
 if TYPE_CHECKING:
     from .data import BalticMarineConfigEntry
@@ -50,6 +51,8 @@ class AisData:
     alert_zone: list[Vessel] = field(default_factory=list)
     # Vessels reporting trouble, whatever their type (the ship type filter is not used)
     abnormal: list[Vessel] = field(default_factory=list)
+    # The same inside the watched area; None when it could not be read
+    area_abnormal: list[Vessel] | None = None
     updated: datetime | None = None
 
     @property
@@ -93,6 +96,7 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
         self.max_age = timedelta(minutes=opts.get(CONF_MAX_AGE, DEFAULT_MAX_AGE_MIN))
         self.min_speed: float = opts.get(CONF_MIN_SPEED, DEFAULT_MIN_SPEED_KN)
         self.categories: set[str] = set(opts.get(CONF_SHIP_CATEGORIES) or [])
+        self.area = WatchArea.from_options(opts)
         self._metadata: dict[int, tuple[VesselMetadata | None, datetime]] = {}
         self._in_alert_zone: set[int] = set()
         self._first_refresh_done = False
@@ -115,28 +119,10 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
         vessels: list[Vessel] = []
         abnormal: list[Vessel] = []
         for loc in locations:
-            meta = self._metadata.get(loc.mmsi, (None, None))[0]
-            distance = haversine_km(self.latitude, self.longitude, loc.latitude, loc.longitude)
+            vessel = self._vessel(loc)
             # API radius filter is coarse; enforce the exact radius here
-            if distance > self.radius_km:
+            if vessel.distance_km > self.radius_km:
                 continue
-            vessel = Vessel(
-                location=loc,
-                metadata=meta,
-                distance_km=distance,
-                bearing_deg=bearing_deg(self.latitude, self.longitude, loc.latitude, loc.longitude),
-            )
-            cpa = closest_point_of_approach(
-                self.latitude,
-                self.longitude,
-                loc.latitude,
-                loc.longitude,
-                loc.sog,
-                loc.cog,
-            )
-            if cpa is not None:
-                vessel.cpa_km, vessel.tcpa_min = cpa
-                vessel.approaching = vessel.tcpa_min > 0
             if vessel.alert:
                 abnormal.append(vessel)
             if not self.categories or vessel.category.value in self.categories:
@@ -148,8 +134,47 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
         abnormal.sort(key=lambda v: v.distance_km)
         self._fire_abnormal_events(abnormal)
         return AisData(
-            vessels=vessels, alert_zone=alert, abnormal=abnormal, updated=datetime.now(UTC)
+            vessels=vessels,
+            alert_zone=alert,
+            abnormal=abnormal,
+            area_abnormal=await self._async_area_abnormal(abnormal),
+            updated=datetime.now(UTC),
         )
+
+    def _vessel(self, loc: VesselLocation) -> Vessel:
+        """A vessel as seen from the location."""
+        vessel = Vessel(
+            location=loc,
+            metadata=self._metadata.get(loc.mmsi, (None, None))[0],
+            distance_km=haversine_km(self.latitude, self.longitude, loc.latitude, loc.longitude),
+            bearing_deg=bearing_deg(self.latitude, self.longitude, loc.latitude, loc.longitude),
+        )
+        cpa = closest_point_of_approach(
+            self.latitude, self.longitude, loc.latitude, loc.longitude, loc.sog, loc.cog
+        )
+        if cpa is not None:
+            vessel.cpa_km, vessel.tcpa_min = cpa
+            vessel.approaching = vessel.tcpa_min > 0
+        return vessel
+
+    async def _async_area_abnormal(self, abnormal: list[Vessel]) -> list[Vessel] | None:
+        """Vessels in trouble inside the watched area, or None if they can't be read."""
+        area = self.area
+        if not area.is_within(WatchArea(self.latitude, self.longitude, self.radius_km)):
+            try:
+                locations = await self.client.async_get_locations(
+                    area.latitude, area.longitude, area.radius_km, self.max_age
+                )
+            except DigitrafficConnectionError as err:
+                _LOGGER.debug("Watched area failed: %s", err)
+                return None
+            in_trouble = [
+                loc for loc in locations if vessel_alert(loc.mmsi, loc.nav_status, loc.sog)
+            ]
+            await self._refresh_metadata([loc.mmsi for loc in in_trouble])
+            abnormal = [self._vessel(loc) for loc in in_trouble]
+        inside = [v for v in abnormal if area.contains(v.location.latitude, v.location.longitude)]
+        return sorted(inside, key=lambda v: v.distance_km)
 
     async def _refresh_metadata(self, mmsis: list[int]) -> None:
         """Fetch metadata for vessels whose cache entry is missing or expired."""

@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api.traficom import NavigationalWarning, Shape, TraficomClient, TraficomError
+from .area import WatchArea
 from .const import (
     CONF_WARNING_RADIUS,
     DEFAULT_WARNING_RADIUS_KM,
@@ -67,6 +68,7 @@ class WarningsData:
     """Snapshot of the warnings."""
 
     nearby: list[NearbyWarning] = field(default_factory=list)  # sorted by distance
+    area: list[NearbyWarning] = field(default_factory=list)  # touching the watched area
     total: int = 0
     # Warnings the source gave no position for: they can't be placed near or far
     without_position: list[NavigationalWarning] = field(default_factory=list)
@@ -87,9 +89,13 @@ def shape_distance_km(lat: float, lon: float, shape: Shape) -> float:
 
 
 def nearby_warnings(
-    warnings: list[NavigationalWarning], lat: float, lon: float, radius_km: float
+    warnings: list[NavigationalWarning],
+    lat: float,
+    lon: float,
+    radius_km: float,
+    area: WatchArea | None = None,
 ) -> WarningsData:
-    """Pick the warnings within the radius."""
+    """Pick the warnings within the radius, and those that touch the watched area."""
     data = WarningsData(total=len(warnings))
     for warning in warnings:
         shapes = [s for s in warning.shapes if s.points]
@@ -99,7 +105,12 @@ def nearby_warnings(
         distance = min(shape_distance_km(lat, lon, s) for s in shapes)
         if distance <= radius_km:
             data.nearby.append(NearbyWarning(warning, distance))
+        if area and any(
+            shape_distance_km(area.latitude, area.longitude, s) <= area.radius_km for s in shapes
+        ):
+            data.area.append(NearbyWarning(warning, distance))
     data.nearby.sort(key=lambda n: n.distance_km)
+    data.area.sort(key=lambda n: n.distance_km)
     return data
 
 
@@ -125,6 +136,7 @@ class WarningsCoordinator(DataUpdateCoordinator[WarningsData]):
         self.latitude: float = opts[CONF_LATITUDE]
         self.longitude: float = opts[CONF_LONGITUDE]
         self.radius_km: float = opts.get(CONF_WARNING_RADIUS, DEFAULT_WARNING_RADIUS_KM)
+        self.area = WatchArea.from_options(opts)
         self._known: set[str] | None = None
 
     async def _async_update_data(self) -> WarningsData:
@@ -138,7 +150,7 @@ class WarningsCoordinator(DataUpdateCoordinator[WarningsData]):
             ) from None
         # Shapes can be detailed, so measure them outside the event loop
         data = await self.hass.async_add_executor_job(
-            nearby_warnings, warnings, self.latitude, self.longitude, self.radius_km
+            nearby_warnings, warnings, self.latitude, self.longitude, self.radius_km, self.area
         )
         self._fire_events(data)
         return data

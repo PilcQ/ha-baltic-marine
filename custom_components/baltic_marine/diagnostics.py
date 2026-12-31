@@ -8,12 +8,19 @@ from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_NAME
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_PIER_HEIGHT, CONF_PIER_REFERENCE
+from .const import CONF_PIER_HEIGHT, CONF_PIER_REFERENCE, CONF_WATCH_AREA
 from .data import BalticMarineConfigEntry
 
 # The name and the pier reference can name the place, and a pier height
 # above sea level (N2000) tells which lake it is on
-TO_REDACT = {CONF_LATITUDE, CONF_LONGITUDE, CONF_NAME, CONF_PIER_HEIGHT, CONF_PIER_REFERENCE}
+TO_REDACT = {
+    CONF_LATITUDE,
+    CONF_LONGITUDE,
+    CONF_NAME,
+    CONF_PIER_HEIGHT,
+    CONF_PIER_REFERENCE,
+    CONF_WATCH_AREA,
+}
 
 # AIS positions are public: anything measured from the home location to a vessel
 # can be used to work out where the home is
