@@ -13,18 +13,24 @@
  *   trails: true         # wake of each vessel since the dashboard was opened
  *   show_radius: true    # search radius and alert radius circles
  *   warnings: true       # navigational warnings in force (Traficom)
+ *   show_list: true      # vessels and warnings as lists below the map
+ *   vessels_open: false  # vessel list open when the dashboard is opened
+ *   warnings_open: false # warning list open when the dashboard is opened
  *
  * No libraries: tiles are plain images in Web Mercator, vessels and circles an
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.9.0";
+const MAP_VERSION = "1.10.0";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 17;
 const TRAIL_POINTS = 40;
 const MARKER_SIZE = 30;
+const LIST_COUNT = 10; // rows before "Show all"
+// The most urgent first
+const ALERTS = ["man_overboard", "distress_beacon", "aground", "not_under_command"];
 const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTR_BASE = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const ATTR_SEA = ' © <a href="https://www.openseamap.org" target="_blank" rel="noopener">OpenSeaMap</a>';
@@ -34,6 +40,7 @@ const ATTR_WARN = " · Traficom (CC BY 4.0)";
 const MAP_TEXT = {
   en: {
     vessels: "{n} vessels",
+    vessels_one: "1 vessel",
     no_device: "No Baltic Marine location found. Add the integration first.",
     speed: "Speed",
     course: "Course",
@@ -52,6 +59,22 @@ const MAP_TEXT = {
     published: "Published",
     full_screen: "Full screen",
     exit_full_screen: "Exit full screen",
+    traffic: "Vessel traffic · within {km} km",
+    vessels_list: "Vessels",
+    warnings_list: "Navigational warnings",
+    no_vessels: "No vessels within the radius.",
+    no_warnings: "No warnings in force nearby.",
+    show_list: "Show list",
+    hide_list: "Hide list",
+    show_all: "Show all ({n})",
+    not_moving: "not moving",
+    disclaimer: "Indicative only. Not for navigation.",
+    tag: {
+      aground: "Aground",
+      not_under_command: "Not under command",
+      man_overboard: "Man overboard",
+      distress_beacon: "Distress signal",
+    },
     alert: {
       aground: "Aground (AIS status)",
       not_under_command: "Not under command (AIS status)",
@@ -67,6 +90,7 @@ const MAP_TEXT = {
   },
   fi: {
     vessels: "{n} alusta",
+    vessels_one: "1 alus",
     no_device: "Baltic Marine -sijaintia ei löytynyt. Lisää integraatio ensin.",
     speed: "Nopeus",
     course: "Kurssi",
@@ -85,6 +109,22 @@ const MAP_TEXT = {
     published: "Julkaistu",
     full_screen: "Koko näyttö",
     exit_full_screen: "Poistu koko näytöstä",
+    traffic: "Alusliikenne · {km} km säteellä",
+    vessels_list: "Alukset",
+    warnings_list: "Merivaroitukset",
+    no_vessels: "Ei aluksia säteellä.",
+    no_warnings: "Ei voimassa olevia varoituksia lähellä.",
+    show_list: "Näytä luettelo",
+    hide_list: "Piilota luettelo",
+    show_all: "Näytä kaikki ({n})",
+    not_moving: "paikallaan",
+    disclaimer: "Suuntaa antava. Ei navigointiin.",
+    tag: {
+      aground: "Karilla",
+      not_under_command: "Ohjailukyvytön",
+      man_overboard: "Mies yli laidan",
+      distress_beacon: "Hätäsignaali",
+    },
     alert: {
       aground: "Karilla (AIS-tila)",
       not_under_command: "Ohjailukyvytön (AIS-tila)",
@@ -103,10 +143,49 @@ const MAP_TEXT = {
 const mesc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-const fmt = (v, d = 1) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n.toFixed(d) : null;
-};
+const isNum = (v) => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+
+// --- Numbers and times in the format chosen in the Home Assistant profile ------
+
+/** The user's language with the home country's conventions, e.g. English in Finland: 31.12.2026. */
+function regionLocale(hass) {
+  const language = hass?.locale?.language || hass?.language || "en";
+  const country = String(hass?.config?.country || "").toUpperCase();
+  const base = language.split("-")[0];
+  if (base === "en" && country === "FI") return "fi-FI";
+  try {
+    const combined = `${base}-${country}`;
+    return country && Intl.DateTimeFormat.supportedLocalesOf([combined]).length ? combined : language;
+  } catch (_e) {
+    return language;
+  }
+}
+
+function formatNumber(hass, value, digits = 1) {
+  const format = hass?.locale?.number_format;
+  const locale = { comma_decimal: "en-US", decimal_comma: "de-DE", space_comma: "fr-FR", none: "en-US", system: undefined };
+  return Number(value).toLocaleString(format in locale ? locale[format] : regionLocale(hass), {
+    maximumFractionDigits: digits,
+    useGrouping: format !== "none",
+  });
+}
+
+function formatDateTime(hass, iso) {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return String(iso);
+  const { date_format: df, time_format: tf, time_zone: tz } = hass?.locale || {};
+  const timeZone = tz === "server" && hass?.config?.time_zone ? hass.config.time_zone : undefined;
+  const parts = new Intl.DateTimeFormat(df === "system" ? undefined : regionLocale(hass), {
+    timeZone, day: "numeric", month: "numeric", year: "numeric",
+  }).formatToParts(at);
+  const order = { DMY: ["day", "month", "year"], MDY: ["month", "day", "year"], YMD: ["year", "month", "day"] }[df];
+  const get = (type) => parts.find((p) => p.type === type)?.value ?? "";
+  const date = order ? order.map(get).join(get("literal").trim() || " ") : parts.map((p) => p.value).join("");
+  const time = new Intl.DateTimeFormat(tf === "system" ? undefined : regionLocale(hass), {
+    timeZone, hour: "2-digit", minute: "2-digit", hour12: tf === "12" ? true : tf === "24" ? false : undefined,
+  }).format(at);
+  return `${date} ${time}`;
+}
 
 // --- Web Mercator ------------------------------------------------------------
 
@@ -180,6 +259,9 @@ class BalticMarineMapCard extends HTMLElement {
             { name: "trails", selector: { boolean: {} } },
             { name: "show_radius", selector: { boolean: {} } },
             { name: "warnings", selector: { boolean: {} } },
+            { name: "show_list", selector: { boolean: {} } },
+            { name: "vessels_open", selector: { boolean: {} } },
+            { name: "warnings_open", selector: { boolean: {} } },
           ],
         },
       ],
@@ -198,6 +280,8 @@ class BalticMarineMapCard extends HTMLElement {
     this._view = null; // {lat, lon, z}; null = follow the location
     this._selected = null; // mmsi
     this._warning = null; // id of the selected navigational warning
+    this._open = {}; // list sections the user has opened or closed
+    this._all = {}; // list sections that show every row
   }
 
   setConfig(config) {
@@ -210,6 +294,9 @@ class BalticMarineMapCard extends HTMLElement {
       trails: true,
       show_radius: true,
       warnings: true,
+      show_list: true,
+      vessels_open: false,
+      warnings_open: false,
       ...config,
     };
     if (!this.shadowRoot) {
@@ -217,13 +304,14 @@ class BalticMarineMapCard extends HTMLElement {
       this._build();
       if (this.isConnected) this.connectedCallback();
     }
-    // A fixed height in masonry views; in the sections grid the card's rows decide
+    // When the card has a fixed number of rows in the sections grid, the map takes the free room
     this.shadowRoot.querySelector(".map").style.flexBasis = `${Number(this._config.height) || 400}px`;
     this.shadowRoot.querySelector(".map").classList.toggle("two-fingers", !this._oneFinger());
     this._view = null;
     this._lastKey = undefined;
     this._tileKey = undefined;
     this._draw();
+    this._renderCard();
   }
 
   set hass(hass) {
@@ -237,6 +325,7 @@ class BalticMarineMapCard extends HTMLElement {
     this._data = src ? this._collect(src) : null;
     this._recordTrails();
     this._draw();
+    this._renderCard();
   }
 
   connectedCallback() {
@@ -257,13 +346,12 @@ class BalticMarineMapCard extends HTMLElement {
   }
 
   getCardSize() {
-    return Math.ceil((Number(this._config?.height) || 400) / 50);
+    return Math.ceil((Number(this._config?.height) || 400) / 50) + (this._config?.show_list === false ? 2 : 4);
   }
 
   getGridOptions() {
-    // A sections row is 56 px with 8 px gaps
-    const rows = Math.max(3, Math.round(((Number(this._config?.height) || 400) + 8) / 64));
-    return { columns: 12, min_columns: 4, rows, min_rows: 3 };
+    // The lists below the map open and close, so the card is as high as its content
+    return { columns: 12, min_columns: 6, rows: "auto" };
   }
 
   _t(key, vars = {}) {
@@ -402,15 +490,12 @@ class BalticMarineMapCard extends HTMLElement {
   _build() {
     this.shadowRoot.innerHTML = `
       <ha-card>
+        <div class="head"></div>
         <div class="map" tabindex="0">
           <div class="tiles"></div>
           <svg class="overlay"></svg>
           <div class="markers"></div>
           <div class="popup" hidden></div>
-          <div class="top">
-            <span class="title"></span>
-            <span class="count"></span>
-          </div>
           <div class="controls">
             <button class="zin" type="button">+</button>
             <button class="zout" type="button">−</button>
@@ -420,6 +505,7 @@ class BalticMarineMapCard extends HTMLElement {
           <div class="attr"></div>
           <div class="empty" hidden></div>
         </div>
+        <div class="rest"></div>
       </ha-card>
       <dialog></dialog>${MAP_STYLE}`;
     const root = this.shadowRoot;
@@ -428,9 +514,7 @@ class BalticMarineMapCard extends HTMLElement {
     root.querySelector(".zout").addEventListener("click", () => this._zoomBy(-1));
     root.querySelector(".home").addEventListener("click", () => {
       this._view = null;
-      this._selected = null;
-      this._warning = null;
-      this._draw();
+      this._select(null);
     });
     root.querySelector(".full").addEventListener("click", () => this._toggleFull());
     root.querySelector("dialog").addEventListener("close", () => this._leaveFull());
@@ -484,14 +568,14 @@ class BalticMarineMapCard extends HTMLElement {
   }
 
   _leaveFull() {
-    this.shadowRoot.querySelector("ha-card").appendChild(this.shadowRoot.querySelector(".map"));
+    this.shadowRoot.querySelector(".head").after(this.shadowRoot.querySelector(".map"));
     this._fullChanged();
   }
 
   _fullChanged() {
     const map = this.shadowRoot.querySelector(".map");
     map.classList.toggle("two-fingers", !this._oneFinger());
-    map.querySelector(".full ha-icon").setAttribute("icon", this._isFull() ? "mdi:fullscreen-exit" : "mdi:fullscreen");
+    map.querySelector(".full ha-icon").setAttribute("icon", this._isFull() ? "mdi:close" : "mdi:fullscreen");
     this._draw();
   }
 
@@ -566,19 +650,30 @@ class BalticMarineMapCard extends HTMLElement {
   _click(target) {
     const warning = target?.closest?.("[data-warning]");
     if (warning) {
-      this._selected = null;
-      this._warning = warning.dataset.warning;
-      this._draw();
+      this._select(null, warning.dataset.warning);
       return;
     }
     const marker = target?.closest?.(".vessel");
     this._select(marker ? Number(marker.dataset.mmsi) : null);
   }
 
-  _select(mmsi) {
+  /** Select a vessel or a navigational warning, or nothing. Its list opens to show the details. */
+  _select(mmsi, warning = null) {
     this._selected = mmsi;
-    this._warning = null;
+    this._warning = warning;
+    if (mmsi !== null) this._open.vessels = true;
+    if (warning !== null) this._open.warnings = true;
     this._draw();
+    this._renderCard();
+  }
+
+  /** Move the map to a place chosen from the list, unless it is already in view. */
+  _reveal(at) {
+    if (!at || !this._toScreen) return;
+    const map = this.shadowRoot.querySelector(".map");
+    const s = this._toScreen(at.lat, at.lon);
+    if (s.x > 20 && s.y > 20 && s.x < map.clientWidth - 20 && s.y < map.clientHeight - 20) return;
+    this._view = { lat: at.lat, lon: at.lon, z: this._currentView().z };
   }
 
   _currentView() {
@@ -652,10 +747,6 @@ class BalticMarineMapCard extends HTMLElement {
     this._drawTiles(view, c, w, h);
     this._drawOverlay(view);
     this._drawMarkers();
-    const d = this._data;
-    root.querySelector(".title").textContent = d.name || "Baltic Marine";
-    root.querySelector(".count").textContent = d.stale ? this._t("stale") : this._t("vessels", { n: d.vessels.length });
-    root.querySelector(".count").classList.toggle("stale", d.stale);
     root.querySelector(".attr").innerHTML = ATTR_BASE + (this._config.seamarks ? ATTR_SEA : "") + ATTR_AIS + (this._config.warnings ? ATTR_WARN : "");
     root.querySelector(".zin").title = this._t("zoom_in");
     root.querySelector(".zout").title = this._t("zoom_out");
@@ -754,7 +845,7 @@ class BalticMarineMapCard extends HTMLElement {
       }
     }
     // The location itself, e.g. the pier
-    parts.push(`<circle class="home-ring" cx="${o.x}" cy="${o.y}" r="9"/><circle class="home-dot" cx="${o.x}" cy="${o.y}" r="5"/>`);
+    parts.push(`<g class="home-pin" transform="translate(${o.x} ${o.y})"><circle r="12"/><path d="M-1.4 5.6v-4h2.8v4h3.4V.3h2L0-5.9-6.8.3h2v5.3z"/></g>`);
     svg.innerHTML = parts.join("");
   }
 
@@ -799,6 +890,11 @@ class BalticMarineMapCard extends HTMLElement {
             <img src="${mesc(v.marker)}" alt="${mesc(this._t(`cat.${v.category || "unknown"}`))}" draggable="false">${label}</div>`;
       })
       .join("");
+    // The details are in the list; on top of the map only when the list is not there
+    if (this._config.show_list && !this._isFull()) {
+      popup.hidden = true;
+      return;
+    }
     const v = d.vessels.find((x) => x.mmsi === this._selected);
     if (!v) {
       const warning = d.warnings.find((n) => n.id === this._warning);
@@ -807,30 +903,181 @@ class BalticMarineMapCard extends HTMLElement {
       return;
     }
     const s = this._toScreen(v.latitude, v.longitude);
-    // AIS ETAs are typed in by the crew and often left at a default far in the past
-    const eta = v.eta && new Date(v.eta).getTime() > Date.now() - 86400000 ? this._time(v.eta) : null;
-    const rows = [
-      [this._t("status"), v.alert ? this._t(`alert.${v.alert}`) : null],
-      [this._t("speed"), fmt(v.speed_kn) !== null ? `${fmt(v.speed_kn)} kn` : null],
-      [this._t("course"), v.direction !== null ? `${fmt(v.direction, 0)}°` : null],
-      [this._t("destination"), v.destination],
-      [this._t("eta"), eta],
-      [this._t("distance"), fmt(v.distance_km, 2) !== null ? `${fmt(v.distance_km, 2)} km` : null],
-      [this._t("length"), v.length_m ? `${v.length_m} m` : null],
-    ].filter(([, val]) => val !== null && val !== undefined && val !== "");
     popup.innerHTML = `
       <div class="pname">${mesc(v.name)}</div>
       <div class="pcat">${mesc(this._t(`cat.${v.category || "unknown"}`))} · MMSI ${mesc(v.mmsi)}</div>
-      <table>${rows.map(([k, val]) => `<tr><th>${mesc(k)}</th><td>${mesc(val)}</td></tr>`).join("")}</table>
+      <table>${this._facts(v).map(([k, val]) => `<tr><th>${mesc(k)}</th><td>${mesc(val)}</td></tr>`).join("")}</table>
       ${v.entity_id ? `<button type="button" class="more">${mesc(this._t("details"))}</button>` : ""}`;
     popup.hidden = false;
     this._placePopup(popup, s, w, h);
-    popup.querySelector(".more")?.addEventListener("click", () => {
-      // The full-screen map would cover the details
-      if (this._isFull()) this._toggleFull();
-      const ev = new Event("hass-more-info", { bubbles: true, composed: true });
-      ev.detail = { entityId: v.entity_id };
-      this.dispatchEvent(ev);
+    popup.querySelector(".more")?.addEventListener("click", () => this._moreInfo(v.entity_id));
+  }
+
+  _moreInfo(entityId) {
+    // The full-screen map would cover the details
+    if (this._isFull()) this._toggleFull();
+    const ev = new Event("hass-more-info", { bubbles: true, composed: true });
+    ev.detail = { entityId };
+    this.dispatchEvent(ev);
+  }
+
+  _distance(km) {
+    if (!isNum(km)) return "";
+    return Number(km) < 1 ? `${formatNumber(this._hass, Number(km) * 1000, 0)} m` : `${formatNumber(this._hass, km)} km`;
+  }
+
+  /** What is known about a vessel, as [label, text] pairs. */
+  _facts(v) {
+    const num = (value, unit, digits) => (isNum(value) ? `${formatNumber(this._hass, value, digits)}${unit}` : null);
+    // AIS ETAs are typed in by the crew and often left at a default far in the past
+    const eta = v.eta && new Date(v.eta).getTime() > Date.now() - 86400000 ? formatDateTime(this._hass, v.eta) : null;
+    return [
+      [this._t("status"), v.alert ? this._t(`alert.${v.alert}`) : null],
+      [this._t("speed"), num(v.speed_kn, " kn", 1)],
+      [this._t("course"), num(v.direction, "°", 0)],
+      [this._t("destination"), v.destination],
+      [this._t("eta"), eta],
+      [this._t("distance"), this._distance(v.distance_km)],
+      [this._t("length"), v.length_m ? num(v.length_m, " m", 0) : null],
+    ].filter(([, val]) => val);
+  }
+
+  // --- Header and lists ----------------------------------------------------------
+
+  _renderCard() {
+    const root = this.shadowRoot;
+    if (!root || !this._config || !this._hass) return;
+    const head = root.querySelector(".head");
+    const rest = root.querySelector(".rest");
+    const d = this._data;
+    if (!d) {
+      head.innerHTML = rest.innerHTML = "";
+      return;
+    }
+    // Rebuilding the rows would otherwise drop the keyboard focus
+    const focused = root.activeElement?.dataset?.key;
+    head.innerHTML = `<div class="header"><span class="title">${mesc(d.name || "Baltic Marine")}</span>${this._chip()}</div>
+      <div class="sub${d.stale ? " bad" : ""}">${mesc(d.stale ? this._t("stale") : this._t("traffic", { km: formatNumber(this._hass, d.radius) }))}</div>`;
+    rest.innerHTML = this._config.show_list
+      ? `${this._vesselList()}${this._config.warnings ? this._warningList() : ""}
+        <div class="footer">${mesc(this._t("disclaimer"))}</div>`
+      : "";
+    for (const el of root.querySelectorAll(".head [data-key], .rest [data-key]")) {
+      el.addEventListener("click", () => this._act(el.dataset));
+      if (el.dataset.key === focused) el.focus({ preventScroll: true });
+    }
+  }
+
+  _act({ action, id }) {
+    if (action === "toggle") this._open[id] = !this._isOpen(id);
+    else if (action === "all") this._all[id] = true;
+    else if (action === "more") return this._moreInfo(id);
+    else if (action === "vessel") {
+      const v = this._data.vessels.find((x) => String(x.mmsi) === id);
+      const close = !v || v.mmsi === this._selected;
+      if (!close) this._reveal({ lat: v.latitude, lon: v.longitude });
+      return this._select(close ? null : v.mmsi);
+    } else if (action === "warning") {
+      const n = this._data.warnings.find((x) => x.id === id);
+      const close = !n || id === this._warning;
+      if (!close) this._reveal(this._middle(this._shape(n)));
+      return this._select(null, close ? null : id);
+    }
+    this._renderCard();
+  }
+
+  _isOpen(key) {
+    return this._open[key] ?? this._config[`${key}_open`] === true;
+  }
+
+  /** The most serious thing on the map, else the number of vessels. A tap shows it in the list. */
+  _chip() {
+    const d = this._data;
+    const vessel = this._vesselsByRank().find((v) => v.alert);
+    const incident = d.warnings.find((n) => n.incident);
+    const [cls, icon, text, action, id] = vessel
+      ? ["alarm", "mdi:alert", this._t(`tag.${vessel.alert}`), "vessel", vessel.mmsi]
+      : incident
+        ? ["alarm", "mdi:alert", this._t("incident"), "warning", incident.id]
+        : ["", "mdi:ferry", this._t(d.vessels.length === 1 ? "vessels_one" : "vessels", { n: d.vessels.length }), "toggle", "vessels"];
+    const tag = this._config.show_list ? "button" : "span";
+    return `<${tag} class="chip ${cls}" ${tag === "button" ? `type="button" data-key="chip" data-action="${action}" data-id="${mesc(id)}"` : ""}>
+      <ha-icon icon="${icon}"></ha-icon>${mesc(text)}</${tag}>`;
+  }
+
+  /** Vessels in trouble first, then the nearest. */
+  _vesselsByRank() {
+    const rank = (v) => (v.alert ? ALERTS.indexOf(v.alert) : ALERTS.length);
+    return [...this._data.vessels].sort((a, b) => rank(a) - rank(b) || (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity));
+  }
+
+  /** A list with a heading that opens and closes it, like in the other PilcQ map cards. */
+  _section(key, icon, items, selected, row) {
+    const open = this._isOpen(key);
+    let body = "";
+    if (open) {
+      const shown = this._all[key] ? items : items.filter((x, i) => i < LIST_COUNT || selected(x));
+      const all = shown.length < items.length
+        ? `<button class="all" type="button" data-key="all-${key}" data-action="all" data-id="${key}">${mesc(this._t("show_all", { n: items.length }))}</button>`
+        : "";
+      body = `<div class="list">${shown.map(row).join("") || `<div class="none">${mesc(this._t(`no_${key}`))}</div>`}${all}</div>`;
+    }
+    return `<button class="section" type="button" data-key="${key}" data-action="toggle" data-id="${key}" aria-expanded="${open}"
+        title="${mesc(this._t(open ? "hide_list" : "show_list"))}">
+        <ha-icon icon="${icon}"></ha-icon><span>${mesc(this._t(`${key}_list`))}</span><span class="n">${items.length}</span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.41 8.58L12 13.17l4.59-4.59L18 10l-6 6-6-6z"/></svg></button>${body}`;
+  }
+
+  _row({ action, id, selected, color, icon, name, tag, km, sub, details }) {
+    return `<div class="row${selected ? " selected" : ""}" style="--c: ${color}">
+        <button type="button" class="rowhead" data-key="${action}-${mesc(id)}" data-action="${action}" data-id="${mesc(id)}" aria-expanded="${selected}">
+          ${icon}<span class="body"><span class="line"><span class="name">${mesc(name)}</span>${tag ? `<span class="tag">${mesc(tag)}</span>` : ""}
+          <span class="dist">${mesc(this._distance(km))}</span></span><span class="sub">${mesc(sub)}</span></span></button>
+        ${selected ? `<div class="details">${details}</div>` : ""}</div>`;
+  }
+
+  _vesselList() {
+    const isSelected = (v) => v.mmsi === this._selected;
+    return this._section("vessels", "mdi:ferry", this._vesselsByRank(), isSelected, (v) => {
+      const speed = !isNum(v.speed_kn) ? null : v.direction === null ? this._t("not_moving") : `${formatNumber(this._hass, v.speed_kn)} kn`;
+      const facts = [["MMSI", v.mmsi], ...this._facts(v)];
+      return this._row({
+        action: "vessel",
+        id: v.mmsi,
+        selected: isSelected(v),
+        color: v.alert ? "#d50000" : "var(--primary-color, #03a9f4)",
+        icon: `<img src="${mesc(v.marker)}" alt="">`,
+        name: v.name || `MMSI ${v.mmsi}`,
+        tag: v.alert && this._t(`tag.${v.alert}`),
+        km: v.distance_km,
+        sub: [this._t(`cat.${v.category || "unknown"}`), speed, v.destination].filter(Boolean).join(" · "),
+        details: `<div class="facts">${facts.map(([k, val]) => `<span class="k">${mesc(k)}</span><span>${mesc(val)}</span>`).join("")}</div>
+          ${v.entity_id ? `<button class="link" type="button" data-key="more" data-action="more" data-id="${mesc(v.entity_id)}">${mesc(this._t("details"))}</button>` : ""}`,
+      });
+    });
+  }
+
+  _warningList() {
+    const items = [...this._data.warnings].sort(
+      (a, b) => Number(Boolean(b.incident)) - Number(Boolean(a.incident)) || (a.distance_km ?? Infinity) - (b.distance_km ?? Infinity),
+    );
+    const isSelected = (n) => n.id === this._warning;
+    return this._section("warnings", "mdi:alert-outline", items, isSelected, (n) => {
+      const text = this._pick(n, "text") || this._pick(n, "type");
+      return this._row({
+        action: "warning",
+        id: n.id,
+        selected: isSelected(n),
+        color: n.incident ? "#d50000" : "#ad1457",
+        icon: `<svg class="tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 23 21.5H1z"/><path class="mark" d="M12 9.5v5.5M12 18v.5"/></svg>`,
+        name: this._pick(n, "area") || this._t("warning"),
+        tag: n.incident && this._t("incident"),
+        km: n.distance_km,
+        // The whole text is in the details
+        sub: isSelected(n) ? `${this._t("warning")} ${n.number ?? ""}` : text,
+        details: `<div class="ptext">${mesc(text)}</div>
+          ${n.published ? `<div class="k">${mesc(this._t("published"))} ${mesc(formatDateTime(this._hass, n.published))}</div>` : ""}`,
+      });
     });
   }
 
@@ -847,10 +1094,24 @@ class BalticMarineMapCard extends HTMLElement {
 
   /** Where the marker of a warning's shape goes: the point, or the middle of its box. */
   _anchor(shape) {
-    const lats = shape.points.map((p) => p[0]);
-    const lons = shape.points.map((p) => p[1]);
+    const at = this._middle(shape);
+    return this._toScreen(at.lat, at.lon);
+  }
+
+  _middle(shape) {
+    if (!shape) return null;
     const mid = (v) => (Math.min(...v) + Math.max(...v)) / 2;
-    return this._toScreen(mid(lats), mid(lons));
+    return { lat: mid(shape.points.map((p) => p[0])), lon: mid(shape.points.map((p) => p[1])) };
+  }
+
+  _shape(warning) {
+    return (warning.shapes || []).find((s) => s.points?.length);
+  }
+
+  /** A warning's text in the user's language: Finnish, else English. */
+  _pick(n, key) {
+    const fi = (this._hass?.locale?.language || this._hass?.language || "en").startsWith("fi");
+    return fi ? n[`${key}_fi`] || n[key] : n[key] || n[`${key}_fi`];
   }
 
   _warningMarkers(w, h) {
@@ -867,23 +1128,14 @@ class BalticMarineMapCard extends HTMLElement {
   }
 
   _warningPopup(popup, n, w, h) {
-    const fi = (this._hass?.locale?.language || this._hass?.language || "en").startsWith("fi");
-    const pick = (key) => (fi ? n[`${key}_fi`] || n[key] : n[key] || n[`${key}_fi`]);
     popup.innerHTML = `
-      <div class="pname">${mesc(pick("area") || this._t("warning"))}</div>
+      <div class="pname">${mesc(this._pick(n, "area") || this._t("warning"))}</div>
       <div class="pcat">${n.incident ? `<b class="bad">${mesc(this._t("incident"))}</b> · ` : ""}${mesc(this._t("warning"))} ${mesc(n.number)}</div>
-      <div class="ptext">${mesc(pick("text") || pick("type"))}</div>
-      ${n.published ? `<div class="pcat">${mesc(this._t("published"))} ${mesc(this._time(n.published))}</div>` : ""}`;
+      <div class="ptext">${mesc(this._pick(n, "text") || this._pick(n, "type"))}</div>
+      ${n.published ? `<div class="pcat">${mesc(this._t("published"))} ${mesc(formatDateTime(this._hass, n.published))}</div>` : ""}`;
     popup.hidden = false;
-    const shape = (n.shapes || []).find((s) => s.points?.length);
+    const shape = this._shape(n);
     this._placePopup(popup, shape ? this._anchor(shape) : { x: w / 2, y: h / 2 }, w, h);
-  }
-
-  _time(iso) {
-    const t = new Date(iso);
-    if (Number.isNaN(t.getTime())) return iso;
-    const lang = this._hass?.locale?.language || this._hass?.language || "en";
-    return t.toLocaleString(lang, { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   }
 }
 
@@ -898,18 +1150,62 @@ const MAP_LABELS = {
   touch_pan: "Moving the map on a phone / Kartan liikutus puhelimella",
   show_radius: "Radius circles / Säteet",
   warnings: "Navigational warnings / Merivaroitukset",
+  show_list: "Lists below the map / Luettelot kartan alla",
+  vessels_open: "Vessel list open / Alusluettelo auki",
+  warnings_open: "Warning list open / Varoitusluettelo auki",
   tile_url: "Own map tiles URL (optional) / Oma karttapalvelin",
 };
 
 const MAP_STYLE = `<style>
   dialog { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none;
     margin: 0; padding: 0; border: none; box-sizing: border-box; overflow: hidden; background: var(--card-background-color, #fff); }
-  dialog .map { width: 100%; height: 100%; }
-  dialog .top { top: calc(8px + env(safe-area-inset-top, 0px)); }
-  dialog .controls { top: calc(8px + env(safe-area-inset-top, 0px)); }
-  ha-card { overflow: hidden; height: 100%; display: flex; flex-direction: column; }
-  /* In the sections view the grid can give more room than the height: the map takes it */
-  .map { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; cursor: grab;
+  dialog .map { width: 100%; height: 100%; margin: 0; border-radius: 0; }
+  dialog .controls { top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); }
+  dialog .attr { padding-bottom: calc(1px + env(safe-area-inset-bottom, 0px)); }
+  /* With a fixed number of rows in the sections view the map takes the free room and long lists scroll */
+  ha-card { box-sizing: border-box; padding: 16px; overflow: hidden auto; height: 100%; display: flex; flex-direction: column; }
+  .head, .rest { flex: none; }
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { font-size: 1.2em; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 0.82em; color: var(--secondary-text-color); }
+  .sub.bad { color: var(--error-color, #db4437); }
+  .chip { flex: none; font-size: 0.95em; font-weight: 600; padding: 6px 12px; border-radius: 14px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px; background: #01579b; color: #fff; box-shadow: none; }
+  .chip.alarm { background: #c62828; }
+  .chip ha-icon { --mdc-icon-size: 18px; }
+  .rest button { background: none; color: inherit; box-shadow: none; text-align: left; }
+  .rest button:focus-visible, .chip:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 1px; }
+  .section { width: 100%; display: flex; align-items: center; gap: 6px; padding: 10px 4px; margin-top: 4px; font-weight: 500; }
+  .section:first-child { margin-top: 8px; }
+  .rest .section:hover { background: var(--secondary-background-color); }
+  .section + .section { border-top: 1px solid var(--divider-color); border-radius: 0; }
+  .section ha-icon { --mdc-icon-size: 18px; color: var(--secondary-text-color); }
+  .section .n { margin-left: auto; font-weight: 600; }
+  .chev { width: 20px; height: 20px; flex: none; fill: var(--secondary-text-color); transition: transform .2s; }
+  .section[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .list { border-top: 1px solid var(--divider-color); }
+  .row { border-bottom: 1px solid var(--divider-color); }
+  .row.selected { border-left: 3px solid var(--c); background: var(--secondary-background-color); }
+  .rowhead { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 4px; }
+  .row.selected .rowhead { padding-left: 8px; }
+  .rowhead img, .rowhead .tri { width: 28px; height: 28px; flex: none; }
+  .tri path { fill: var(--c); stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+  .tri path.mark { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+  .body { flex: 1 1 0; min-width: 0; }
+  .line { display: flex; align-items: center; gap: 8px; }
+  .name { flex: 1 1 0; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .body .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dist { font-weight: 600; white-space: nowrap; }
+  .tag { font-size: 0.7em; line-height: 1.5; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #c62828; color: #fff; white-space: nowrap; }
+  .details { padding: 0 8px 10px 46px; font-size: 0.88em; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; overflow-wrap: anywhere; }
+  .facts .k { overflow-wrap: normal; }
+  .k { color: var(--secondary-text-color); }
+  .rest .link { margin-top: 8px; padding: 0; color: var(--primary-color, #03a9f4); text-decoration: underline; }
+  .rest .all { width: 100%; padding: 10px 4px; text-align: center; color: var(--primary-color, #03a9f4); }
+  .none { padding: 12px 4px; color: var(--secondary-text-color); }
+  .footer { margin-top: 10px; font-size: 0.7em; color: var(--secondary-text-color); }
+  .map { flex: 1 1 auto; min-height: 200px; margin-top: 12px; border-radius: 12px; position: relative; overflow: hidden; touch-action: none; user-select: none; cursor: grab;
     background: #aad3df; outline: none; }
   .map.two-fingers { touch-action: pan-y; }
   .map.dark { background: #262b30; }
@@ -926,8 +1222,8 @@ const MAP_STYLE = `<style>
   .watch { fill: none; stroke: #ad1457; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
   .trail { fill: none; stroke: var(--primary-color, #03a9f4); stroke-width: 2; stroke-opacity: 0.55;
     stroke-linecap: round; stroke-linejoin: round; }
-  .home-ring { fill: color-mix(in srgb, var(--accent-color, #ff9800) 30%, transparent); stroke: none; }
-  .home-dot { fill: var(--accent-color, #ff9800); stroke: #fff; stroke-width: 2; }
+  .home-pin circle { fill: var(--primary-color, #03a9f4); stroke: #fff; stroke-width: 2; }
+  .home-pin path { fill: #fff; }
   .markers { pointer-events: none; }
   .vessel { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: auto; cursor: pointer; }
   .vessel img { position: absolute; width: ${MARKER_SIZE}px; height: ${MARKER_SIZE}px;
@@ -969,16 +1265,11 @@ const MAP_STYLE = `<style>
   .popup th { text-align: left; font-weight: 400; color: var(--secondary-text-color); padding: 1px 8px 1px 0; white-space: nowrap; }
   .popup td { text-align: right; padding: 1px 0; }
   .popup .more { margin-top: 8px; width: 100%; }
-  .top { position: absolute; z-index: 2; top: 8px; left: 8px; display: flex; gap: 6px; align-items: center;
-    pointer-events: none; }
-  .top span { padding: 3px 10px; border-radius: 14px; font-size: 0.85em; font-weight: 500;
-    background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
-  .top .count.stale { color: var(--error-color, #db4437); }
   .controls { position: absolute; z-index: 2; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; }
   button { font: inherit; border: none; border-radius: 8px; cursor: pointer;
     background: var(--card-background-color, #fff); color: var(--primary-text-color); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
-  .controls button { width: 34px; height: 34px; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; }
-  .controls ha-icon { --mdc-icon-size: 20px; }
+  .controls button { width: 32px; height: 32px; padding: 0; font-size: 20px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+  .controls ha-icon { --mdc-icon-size: 18px; }
   .popup .more { background: var(--primary-color, #03a9f4); color: var(--text-primary-color, #fff); padding: 6px; box-shadow: none; }
   .attr { position: absolute; z-index: 2; right: 0; bottom: 0; padding: 1px 6px; font-size: 10px;
     background: rgba(255,255,255,.75); color: #333; border-top-left-radius: 6px; }

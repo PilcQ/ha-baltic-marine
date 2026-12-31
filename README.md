@@ -221,7 +221,7 @@ Cyanobacteria are monitored from June to September, so out of season the sensor 
 | `not_under_command` | AIS status *not under command*: the vessel can't manoeuvre, for example because of an engine fault |
 | `man_overboard`, `distress_beacon` | An active AIS emergency transmitter (man overboard device, AIS-SART or EPIRB). Transmitters under test are ignored. |
 
-<p align="center"><img src="docs/incidents.png" alt="A vessel aground with a red ring and navigational warnings on both cards" width="462"><br><sub>Example data: these vessels and the rescue operation are made up. Map data © OpenStreetMap contributors, sea marks © OpenSeaMap</sub></p>
+<p align="center"><img src="docs/incidents.png" alt="Vessel map card: a vessel aground with a red ring, and the list of navigational warnings" width="462"><br><sub>Example data: these vessels and the rescue operation are made up. Map data © OpenStreetMap contributors, sea marks © OpenSeaMap</sub></p>
 
 - An AIS status is **the vessel's own report, not proof of an accident**. Crews sometimes set it by
   mistake or forget it on.
@@ -329,18 +329,22 @@ pick it from **Add card**, or paste this:
 type: custom:baltic-marine-map-card
 ```
 
-<p align="center"><img src="docs/map-card.png" alt="Vessel map card off Helsinki with ship markers, names, sea marks and the search radius" width="640"><br><sub>Vessels off Helsinki (live AIS data). Map data © OpenStreetMap contributors, sea marks © OpenSeaMap</sub></p>
+<p align="center"><img src="docs/map-card.png" alt="Vessel map card off Helsinki with the vessel list open below the map" width="460"><br><sub>Example data: these vessels are made up. Map data © OpenStreetMap contributors, sea marks © OpenSeaMap</sub></p>
 
 - The map opens centred on your location (pier) and zoomed so that the whole search radius fits.
   The dashed circle is the search radius, the orange one the alert radius.
 - Each vessel has the same ship marker as on the Home Assistant map, with an arrow for the
   direction of travel and its name beside it. The nearest vessel has the **gold ring**.
 - Moving vessels leave a **wake** that shows where they have come from since the dashboard was opened.
-- Tap a vessel to see its speed, course, destination, ETA, distance and length. **Details** opens
-  the vessel's map entity.
+- Below the map, **Vessels** and **Navigational warnings** open as lists of what is on the map. Vessels in
+  trouble and incidents come first, then the nearest. Tap a row to see the details and find it on the map.
+- Tap a vessel on the map to see its speed, course, destination, ETA, distance and length in the list.
+  **Details** opens the vessel's map entity.
+- The label in the corner tells the number of vessels. It turns red when a vessel is in trouble or a warning
+  is about an accident: tap it to see which one.
 - A vessel in trouble has a **red ring** and a red name. **Navigational warnings** are drawn as triangles,
   lines and areas, incidents in red. Tap one to read it.
-- The **full-screen button** opens the map over the whole screen.
+- The **full-screen button** opens the map over the whole screen. Details then show on top of the map.
 - **Sea marks** from OpenSeaMap (buoys, lights, fairways) are drawn on top of the map.
 - On a phone one finger moves the map and two fingers zoom it. With `touch_pan: two_fingers` two
   fingers move the map and one finger scrolls the dashboard.
@@ -362,6 +366,9 @@ type: custom:baltic-marine-map-card
 | `trails` | `true` | Wakes of moving vessels |
 | `show_radius` | `true` | Search and alert radius circles |
 | `warnings` | `true` | Navigational warnings in force |
+| `show_list` | `true` | Lists below the map. When off, details show on top of the map |
+| `vessels_open` | `false` | Vessel list open from the start |
+| `warnings_open` | `false` | Warning list open from the start |
 
 The card shows all vessels when **Show vessels on the map** is on (the default). With it off, it
 shows the 25 nearest from the *Vessels in range* sensor. The background map is loaded from

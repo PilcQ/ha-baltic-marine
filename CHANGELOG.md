@@ -2,6 +2,17 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.10.0
+
+### 🗺️ Vessel map card
+- New look, the same as in the other PilcQ map cards: space around the map, the name of the location above it, and rounded corners.
+- New lists below the map: **Vessels** and **Navigational warnings**. Open one to see what is on the map. Vessels in trouble and incidents come first, then the nearest. Tap a row to see the details and find it on the map.
+- The label in the corner tells the number of vessels. It turns red when a vessel is in trouble or a warning is about an accident.
+- Details of a tapped vessel now show in the list. In full screen, or with `show_list: false`, they still show on top of the map.
+- Numbers, dates and times follow the format chosen in your Home Assistant profile.
+- In the sections view the card is now as high as its content. If you have set the number of rows yourself, the card keeps it and long lists scroll inside the card.
+- New options: `show_list`, `vessels_open` and `warnings_open`.
+
 ## 1.9.0
 
 ### 🗺️ Watch an area you pick on the map
