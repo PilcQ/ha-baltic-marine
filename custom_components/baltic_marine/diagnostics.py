@@ -36,6 +36,7 @@ async def async_get_config_entry_diagnostics(
     data = coordinator.data
     weather = entry.runtime_data.weather.data
     syke = entry.runtime_data.syke.data
+    warnings = entry.runtime_data.warnings
     # Not the nearest ones: which vessels are nearest also hints at the location
     sample = sorted(data.vessels, key=lambda vessel: vessel.mmsi)[:5] if data else []
     sea_level = weather.sea_level_cm if weather else None
@@ -64,6 +65,11 @@ async def async_get_config_entry_diagnostics(
             "errors": syke.errors if syke else None,
             "algae_observations": len(syke.algae) if syke else None,
             "water_temperature_station": (REDACTED if syke and syke.water_temperature else None),
+        },
+        # Not how many are nearby: the warnings are public, so that would hint at the location
+        "warnings": {
+            "last_update_success": warnings.last_update_success,
+            "total": warnings.data.total if warnings.data else None,
         },
         "sample": [
             {k: v for k, v in vessel.as_dict().items() if k not in VESSEL_LOCATION_KEYS}

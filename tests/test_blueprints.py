@@ -15,8 +15,13 @@ from homeassistant.util.yaml import load_yaml_dict, substitute
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_capture_events
 
-from custom_components.baltic_marine.const import DOMAIN, EVENT_VESSEL_ENTERED_ALERT_ZONE
-from custom_components.baltic_marine.models import ShipCategory
+from custom_components.baltic_marine.const import (
+    DOMAIN,
+    EVENT_NAVIGATIONAL_WARNING,
+    EVENT_VESSEL_ABNORMAL_STATUS,
+    EVENT_VESSEL_ENTERED_ALERT_ZONE,
+)
+from custom_components.baltic_marine.models import ShipCategory, VesselAlert
 
 ROOT = Path(__file__).parents[1]
 FOLDER = ROOT / "blueprints/automation/baltic_marine"
@@ -159,3 +164,69 @@ async def test_pier_without_numbers(hass: HomeAssistant) -> None:
     hass.states.async_set(sensor, "on", {"clearance": None, "forecast_min_clearance_24h": None})
     await hass.async_block_till_done()
     assert [e.data["message"] for e in events] == ["The deck is now ? cm above the water."]
+
+
+VESSEL = {
+    "config_entry_id": "x",
+    "location": "Cottage",
+    "mmsi": 230000001,
+    "name": "Example",
+    "alert": "aground",
+    "distance_km": 3.2,
+}
+WARNING = {
+    "config_entry_id": "x",
+    "location": "Cottage",
+    "id": "urn:1",
+    "incident": True,
+    "type": "Dangerous wreck",
+    "text": "MV EXAMPLE AGROUND",
+    "text_fi": "ALUS KARILLA",
+    "distance_km": 5.0,
+}
+
+
+async def test_incident_messages(hass: HomeAssistant) -> None:
+    """Every vessel state has a text; ordinary warnings stay quiet by default."""
+    events = await start(hass, "incident_nearby.yaml")
+    for alert in VesselAlert:
+        hass.bus.async_fire(EVENT_VESSEL_ABNORMAL_STATUS, {**VESSEL, "alert": alert.value})
+    hass.bus.async_fire(EVENT_NAVIGATIONAL_WARNING, {**WARNING, "incident": False})
+    hass.bus.async_fire(EVENT_NAVIGATIONAL_WARNING, WARNING)
+    await hass.async_block_till_done()
+    assert [(e.data["title"], e.data["message"]) for e in events] == [
+        ("⚠️ Example", "AIS status: aground. Cottage: 3.2 km"),
+        ("⚠️ Example", "AIS status: not under command. Cottage: 3.2 km"),
+        ("⚠️ Example", "AIS: man overboard signal. Cottage: 3.2 km"),
+        ("⚠️ Example", "AIS: distress signal. Cottage: 3.2 km"),
+        ("⚠️ Navigational warning", "Cottage: 5.0 km. MV EXAMPLE AGROUND"),
+    ]
+
+
+async def test_incident_filters(hass: HomeAssistant) -> None:
+    """Location, vessel state and kind of warning limit the notifications."""
+    device, entry_id = add_location(hass, "Cottage")
+    events = await start(
+        hass,
+        "incident_nearby.yaml",
+        locations=[device],
+        alerts=["aground"],
+        warnings="all",
+        language="fi",
+    )
+    hass.bus.async_fire(EVENT_VESSEL_ABNORMAL_STATUS, VESSEL)
+    hass.bus.async_fire(
+        EVENT_VESSEL_ABNORMAL_STATUS,
+        {**VESSEL, "config_entry_id": entry_id, "alert": "not_under_command"},
+    )
+    await hass.async_block_till_done()
+    assert events == []
+    hass.bus.async_fire(EVENT_VESSEL_ABNORMAL_STATUS, {**VESSEL, "config_entry_id": entry_id})
+    hass.bus.async_fire(
+        EVENT_NAVIGATIONAL_WARNING, {**WARNING, "config_entry_id": entry_id, "incident": False}
+    )
+    await hass.async_block_till_done()
+    assert [e.data["message"] for e in events] == [
+        "AIS-tila: karilla. Cottage: 3.2 km",
+        "Cottage: 5.0 km. ALUS KARILLA",
+    ]

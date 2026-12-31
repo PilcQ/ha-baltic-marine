@@ -56,6 +56,28 @@ def closest_point_of_approach(
     return math.hypot(cx, cy), t_h * 60.0
 
 
+def distance_to_path_km(lat: float, lon: float, points: list[tuple[float, float]]) -> float:
+    """Shortest distance from a spot to a path of (lat, lon) points.
+
+    Uses the same local flat-earth approximation as the closest point of approach.
+    """
+    k = math.cos(math.radians(lat))
+    xy = [
+        (
+            math.radians(p_lon - lon) * EARTH_RADIUS_KM * k,
+            math.radians(p_lat - lat) * EARTH_RADIUS_KM,
+        )
+        for p_lat, p_lon in points
+    ]
+    best = min(math.hypot(x, y) for x, y in xy)
+    for (x1, y1), (x2, y2) in zip(xy, xy[1:], strict=False):
+        dx, dy = x2 - x1, y2 - y1
+        if length2 := dx * dx + dy * dy:
+            t = max(0.0, min(1.0, -(x1 * dx + y1 * dy) / length2))
+            best = min(best, math.hypot(x1 + t * dx, y1 + t * dy))
+    return best
+
+
 def in_polygon(lat: float, lon: float, polygon: tuple[tuple[float, float], ...]) -> bool:
     """Ray casting point-in-polygon test; polygon points are (lon, lat)."""
     inside = False

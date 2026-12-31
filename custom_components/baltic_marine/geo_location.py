@@ -125,7 +125,7 @@ class VesselLocationEntity(GeolocationEvent):
         d = self._vessel.as_dict()
         keys = (
             "mmsi", "category", "speed_kn", "course", "heading",
-            "destination", "eta", "nav_status", "length_m", "approaching",
+            "destination", "eta", "nav_status", "alert", "length_m", "approaching",
         )  # fmt: skip
         return {"location": self._coordinator.config_entry.title} | {
             k: d.get(k) for k in keys if d.get(k) is not None

@@ -9,9 +9,10 @@
  *   show_weather: true
  *   show_sea_level: true
  *   show_algae: true
+ *   show_warnings: true   # vessels in trouble and navigational warnings
  */
 
-const VERSION = "1.7.7";
+const VERSION = "1.8.0";
 const DOMAIN = "baltic_marine";
 
 const TEXT = {
@@ -45,6 +46,15 @@ const TEXT = {
     now: "now",
     vessels: "Vessels nearby",
     no_vessels: "No vessels in range",
+    warnings: "Navigational warnings",
+    incident: "Incident",
+    inside: "here",
+    alert: {
+      aground: "Aground (AIS status)",
+      not_under_command: "Not under command (AIS status)",
+      man_overboard: "Man overboard signal (AIS)",
+      distress_beacon: "Distress signal (AIS)",
+    },
     no_device: "No Baltic Marine location found. Add the integration first.",
     reasons: {
       wind_fresh: "fresh wind",
@@ -100,6 +110,15 @@ const TEXT = {
     now: "nyt",
     vessels: "Lähellä olevat alukset",
     no_vessels: "Ei aluksia alueella",
+    warnings: "Merivaroitukset",
+    incident: "Vaaratilanne",
+    inside: "tässä",
+    alert: {
+      aground: "Karilla (AIS-tila)",
+      not_under_command: "Ohjailukyvytön (AIS-tila)",
+      man_overboard: "Mies yli laidan -signaali (AIS)",
+      distress_beacon: "Hätäsignaali (AIS)",
+    },
     no_device: "Baltic Marine -sijaintia ei löytynyt. Lisää integraatio ensin.",
     reasons: {
       wind_fresh: "navakka tuuli",
@@ -194,6 +213,7 @@ class BalticMarineCard extends HTMLElement {
             { name: "show_sea_level", selector: { boolean: {} } },
             { name: "show_algae", selector: { boolean: {} } },
             { name: "show_vessels", selector: { boolean: {} } },
+            { name: "show_warnings", selector: { boolean: {} } },
           ],
         },
       ],
@@ -211,6 +231,7 @@ class BalticMarineCard extends HTMLElement {
       show_sea_level: true,
       show_algae: true,
       show_vessels: true,
+      show_warnings: true,
       ...config,
     };
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -281,6 +302,7 @@ class BalticMarineCard extends HTMLElement {
     }
     const c = this._config;
     const parts = [this._header(entities)];
+    if (c.show_warnings) parts.push(this._abnormal(entities), this._warnings(entities));
     if (c.show_weather) parts.push(this._weather(entities));
     if (c.show_sea_level) parts.push(this._seaLevel(entities));
     if (c.show_algae) parts.push(this._algae(entities));
@@ -313,6 +335,52 @@ class BalticMarineCard extends HTMLElement {
           <span class="chip" style="--chip:${CONDITION_COLOR[state] || CONDITION_COLOR.unknown}">${esc(this._t(state))}</span>
           ${aheadBadge}
         </div>
+      </div>`;
+  }
+
+  /** Vessels that report trouble over AIS, right under the header. */
+  _abnormal(entities) {
+    const s = this._st(entities, "vessel_abnormal_status");
+    if (s?.state !== "on") return "";
+    return (s.attributes?.vessels || [])
+      .map(
+        (v) => `
+      <div class="trouble" data-entity="${esc(entities.vessel_abnormal_status)}">
+        <ha-icon icon="mdi:ferry"></ha-icon>
+        <div class="grow">
+          <div class="vname">${esc(v.name)}</div>
+          <div class="sub">${esc(this._t(`alert.${v.alert}`))}</div>
+        </div>
+        <div class="right">${num(v.distance_km)} km</div>
+      </div>`,
+      )
+      .join("");
+  }
+
+  /** The number of navigational warnings, incidents first, then the nearest. */
+  _warnings(entities) {
+    const s = this._st(entities, "navigational_warnings");
+    const list = [...(s?.attributes?.warnings || [])].sort((a, b) => Number(b.incident) - Number(a.incident));
+    if (!list.length) return "";
+    const fi = (this._hass?.locale?.language || this._hass?.language || "en").startsWith("fi");
+    const pick = (w, key) => (fi ? w[`${key}_fi`] || w[key] : w[key] || w[`${key}_fi`]);
+    const rows = list.slice(0, 3).map((w) => {
+      const chip = w.incident
+        ? `<span class="chip small" style="--chip:${CONDITION_COLOR.warning}">${esc(this._t("incident"))}</span> `
+        : "";
+      return `
+        <div class="warn">
+          <div class="grow">
+            <div class="vname">${chip}${esc(pick(w, "area") || pick(w, "type") || w.number)}</div>
+            <div class="sub two">${esc(pick(w, "text") || pick(w, "type"))}</div>
+          </div>
+          <div class="right sub">${Number(w.distance_km) > 0 ? `${num(w.distance_km)} km` : esc(this._t("inside"))}</div>
+        </div>`;
+    });
+    return `
+      <div class="warnings" data-entity="${esc(entities.navigational_warnings)}">
+        <div class="label">${esc(this._t("warnings"))} (${esc(s.state)})</div>
+        ${rows.join("")}
       </div>`;
   }
 
@@ -545,6 +613,13 @@ const STYLE = `<style>
   .vessel > .vicon { width: 24px; height: 24px; flex: 0 0 auto; color: var(--secondary-text-color); }
   .right { text-align: right; white-space: nowrap; }
   .bearing { --mdc-icon-size: 14px; color: var(--secondary-text-color); }
+  .trouble { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px;
+    background: color-mix(in srgb, var(--error-color, #db4437) 14%, transparent); }
+  .trouble > ha-icon { --mdc-icon-size: 28px; color: var(--error-color, #db4437); }
+  .warnings { display: flex; flex-direction: column; gap: 6px; }
+  .warn { display: flex; align-items: flex-start; gap: 12px; }
+  .warn .right { flex: 0 0 auto; }
+  .two { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pad { padding: 4px 0; }
   @media (max-width: 420px) { .grid { grid-template-columns: repeat(2, 1fr); } }
 </style>`;

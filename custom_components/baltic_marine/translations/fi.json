@@ -67,14 +67,16 @@
           "wave_warning": "Aallot: varoitus alkaen",
           "algae_radius": "Sinilevähavaintojen hakusäde",
           "show_on_map": "Näytä alukset kartalla",
-          "water_body": "Vesistö"
+          "water_body": "Vesistö",
+          "warning_radius": "Merivaroitusten hakusäde"
         },
         "data_description": {
           "pier_above_water": "Helpoin tapa: mittaa vedenpinnasta laiturin kannen yläreunaan senttimetreinä, niin korkeus lasketaan puolestasi. Jätä tyhjäksi, jos nykyinen korkeus säilyy.",
           "pier_height": "Täyttyy mittauksesta. Muuta vain, jos tiedät tarkan korkeuden vedenkorkeuden vertailutasosta: merellä teoreettinen keskivesi (Viron asemilla EH2000), järvellä N2000. Tyhjennä, jos haluat poistaa laiturisensorit.",
           "pier_margin": "Tulvariski-anturi syttyy, kun vesi on näin lähellä laiturin kantta (nyt tai 24 h sisällä).",
           "show_on_map": "Lisää hakusäteen alukset Home Assistantin kartalle (karttakortti: geo_location_sources: baltic_marine).",
-          "water_body": "Automaattinen valitsee järviaseman, kun paikka on järven rannalla (SYKEn järven vedenkorkeus, N2000), muuten lähimmän meren mareografin."
+          "water_body": "Automaattinen valitsee järviaseman, kun paikka on järven rannalla (SYKEn järven vedenkorkeus, N2000), muuten lähimmän meren mareografin.",
+          "warning_radius": "Traficomin voimassa olevat merivaroitukset tältä etäisyydeltä lasketaan mukaan ja piirretään karttakortille."
         }
       }
     },
@@ -119,6 +121,9 @@
       },
       "pier_flood_risk": {
         "name": "Laiturin tulvariski"
+      },
+      "vessel_abnormal_status": {
+        "name": "Aluksen poikkeustila"
       }
     },
     "sensor": {
@@ -205,12 +210,18 @@
       },
       "surface_water_temperature": {
         "name": "Pintaveden lämpötila"
+      },
+      "navigational_warnings": {
+        "name": "Merivaroitukset"
       }
     }
   },
   "exceptions": {
     "update_failed": {
       "message": "Virhe alusdatan haussa: {error}"
+    },
+    "warnings_failed": {
+      "message": "Virhe merivaroitusten haussa: {error}"
     }
   },
   "issues": {

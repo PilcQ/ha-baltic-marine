@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from homeassistant.components.frontend import add_extra_js_url
@@ -18,11 +19,13 @@ from .api.fmi import FmiClient
 from .api.ilmateenistus import IlmateenistusClient
 from .api.smhi import SmhiClient
 from .api.syke import SykeClient
+from .api.traficom import TraficomClient
 from .const import DOMAIN, MARKER_URL
 from .coordinator import AisCoordinator
 from .data import BalticMarineConfigEntry, BalticMarineData
 from .markers import DirectionMarkerView
 from .syke_coordinator import SykeCoordinator
+from .warnings_coordinator import WarningsCoordinator
 from .weather_coordinator import MarineWeatherCoordinator, pier_issue_id
 
 PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.GEO_LOCATION, Platform.SENSOR]
@@ -71,9 +74,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry)
     await weather.async_config_entry_first_refresh()
     if weather.pier_height_cm is None:
         ir.async_delete_issue(hass, DOMAIN, pier_issue_id(entry.entry_id))
-    # SYKE is a nice-to-have: don't block setup if it is down
-    await syke.async_refresh()
-    entry.runtime_data = BalticMarineData(ais=ais, weather=weather, syke=syke)
+    # These are nice-to-have: don't block setup if a source is down
+    warnings = WarningsCoordinator(hass, entry, TraficomClient(session))
+    await asyncio.gather(syke.async_refresh(), warnings.async_refresh())
+    entry.runtime_data = BalticMarineData(ais=ais, weather=weather, syke=syke, warnings=warnings)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True

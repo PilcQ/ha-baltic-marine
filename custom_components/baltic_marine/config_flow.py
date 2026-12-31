@@ -48,6 +48,7 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONF_SHIP_CATEGORIES,
     CONF_SHOW_ON_MAP,
+    CONF_WARNING_RADIUS,
     CONF_WATER_BODY,
     CONF_WAVE_WARNING,
     CONF_WAVE_WINDY,
@@ -63,6 +64,7 @@ from .const import (
     DEFAULT_RADIUS_KM,
     DEFAULT_SCAN_INTERVAL_S,
     DEFAULT_SHOW_ON_MAP,
+    DEFAULT_WARNING_RADIUS_KM,
     DOMAIN,
     MAX_RADIUS_KM,
     MIN_SCAN_INTERVAL_S,
@@ -381,6 +383,10 @@ class BalticMarineOptionsFlow(OptionsFlow):
                     CONF_ALGAE_RADIUS,
                     default=current.get(CONF_ALGAE_RADIUS, DEFAULT_ALGAE_RADIUS_KM),
                 ): _num(1, 100, 1, "km"),
+                vol.Required(
+                    CONF_WARNING_RADIUS,
+                    default=current.get(CONF_WARNING_RADIUS, DEFAULT_WARNING_RADIUS_KM),
+                ): _num(1, 300, 1, "km"),
                 vol.Required(
                     CONF_FORECAST_HOURS,
                     default=current.get(CONF_FORECAST_HOURS, DEFAULT_FORECAST_HOURS),
