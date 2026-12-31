@@ -55,6 +55,7 @@ def mock_other_sources(aioclient_mock) -> None:
     mock_syke(aioclient_mock)
     mock_smhi(aioclient_mock)
     mock_ilmateenistus(aioclient_mock)
+    mock_traficom(aioclient_mock)
 
 
 @pytest.fixture
@@ -309,12 +310,28 @@ def mock_ilmateenistus(aioclient_mock, status: int | None = None) -> None:
         aioclient_mock.get(ILMATEENISTUS, text=ilmateenistus_xml())
 
 
+TRAFICOM = "https://julkinen.traficom.fi/inspirepalvelu/avoin/wfs"
+
+
+def mock_traficom(aioclient_mock, status: int = 200, **layers) -> None:
+    """Register the three warning layers; p, l and a replace the saved answers."""
+    for layer in "pla":
+        aioclient_mock.get(
+            TRAFICOM,
+            params={"typeNames": f"avoin:navigational_warnings_{layer}"},
+            status=status,
+            json=layers.get(layer) or load(f"traficom_{layer}.json"),
+        )
+
+
 # Slow parsing that must run in an executor thread, never in Home Assistant's event loop.
 # Add every new parser here as "module used from.function".
 PARSERS = [
     "custom_components.baltic_marine.api.fmi.parse_simple",
     "custom_components.baltic_marine.api.ilmateenistus.parse_observations",
     "custom_components.baltic_marine.api.smhi.parse_station_set",
+    "custom_components.baltic_marine.api.traficom.parse_warnings",
+    "custom_components.baltic_marine.warnings_coordinator.nearby_warnings",
     "custom_components.baltic_marine.markers.marker_with_arrow",
 ]
 

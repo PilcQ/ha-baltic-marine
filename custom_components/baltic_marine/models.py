@@ -84,6 +84,40 @@ def nav_status_name(code: int | None) -> str:
     return NAV_STATUS.get(code, "undefined")
 
 
+class VesselAlert(StrEnum):
+    """What an abnormal AIS signal says. It is a signal, not proof of an accident."""
+
+    AGROUND = "aground"
+    NOT_UNDER_COMMAND = "not_under_command"
+    MAN_OVERBOARD = "man_overboard"
+    DISTRESS_BEACON = "distress_beacon"
+
+
+# A vessel making way is not aground: its crew has left an old status on
+AGROUND_MAX_SPEED_KN = 1.0
+# MMSI prefixes of emergency transmitters: AIS-SART, man overboard device, EPIRB
+_BEACON_PREFIX = {
+    970: VesselAlert.DISTRESS_BEACON,
+    972: VesselAlert.MAN_OVERBOARD,
+    974: VesselAlert.DISTRESS_BEACON,
+}
+
+
+def vessel_alert(mmsi: int, nav_status: int | None, sog: float | None) -> VesselAlert | None:
+    """Return the abnormal state an AIS position reports, if any.
+
+    Restricted manoeuvrability is left out on purpose: cable ferries, dredgers
+    and buoy tenders use it in their daily work.
+    """
+    if nav_status == 14:  # active; emergency transmitters under test send 15
+        return _BEACON_PREFIX.get(mmsi // 1_000_000, VesselAlert.DISTRESS_BEACON)
+    if nav_status == 6 and (sog or 0) < AGROUND_MAX_SPEED_KN:
+        return VesselAlert.AGROUND
+    if nav_status == 2:
+        return VesselAlert.NOT_UNDER_COMMAND
+    return None
+
+
 def decode_eta(eta: int | None, now: datetime | None = None) -> datetime | None:
     """Decode the packed AIS ETA (bits: month<<16 | day<<11 | hour<<6 | minute).
 
@@ -171,6 +205,11 @@ class Vessel:
         return ship_category(self.metadata.ship_type if self.metadata else None)
 
     @property
+    def alert(self) -> VesselAlert | None:
+        """Abnormal state reported over AIS."""
+        return vessel_alert(self.mmsi, self.location.nav_status, self.location.sog)
+
+    @property
     def speed_kn(self) -> float | None:
         """Speed over ground in knots."""
         return self.location.sog
@@ -195,6 +234,7 @@ class Vessel:
             "course": self.location.cog,
             "heading": self.location.heading,
             "nav_status": nav_status_name(self.location.nav_status),
+            "alert": self.alert.value if self.alert else None,
             "distance_km": round(self.distance_km, 2),
             "bearing": round(self.bearing_deg),
             "approaching": self.approaching,

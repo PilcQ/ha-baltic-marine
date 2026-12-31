@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import DigitrafficAisClient, DigitrafficConnectionError
 from .const import (
+    ABNORMAL_STATUS_MEMORY,
     CONF_ALERT_RADIUS,
     CONF_MAX_AGE,
     CONF_MIN_SPEED,
@@ -25,6 +26,7 @@ from .const import (
     DEFAULT_RADIUS_KM,
     DEFAULT_SCAN_INTERVAL_S,
     DOMAIN,
+    EVENT_VESSEL_ABNORMAL_STATUS,
     EVENT_VESSEL_ENTERED_ALERT_ZONE,
     EVENT_VESSEL_LEFT_ALERT_ZONE,
     METADATA_CONCURRENCY,
@@ -32,7 +34,7 @@ from .const import (
     METADATA_TTL,
 )
 from .geo import bearing_deg, closest_point_of_approach, haversine_km
-from .models import Vessel, VesselMetadata
+from .models import Vessel, VesselAlert, VesselMetadata
 
 if TYPE_CHECKING:
     from .data import BalticMarineConfigEntry
@@ -46,6 +48,8 @@ class AisData:
 
     vessels: list[Vessel] = field(default_factory=list)  # sorted by distance
     alert_zone: list[Vessel] = field(default_factory=list)
+    # Vessels reporting trouble, whatever their type (the ship type filter is not used)
+    abnormal: list[Vessel] = field(default_factory=list)
     updated: datetime | None = None
 
     @property
@@ -92,6 +96,7 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
         self._metadata: dict[int, tuple[VesselMetadata | None, datetime]] = {}
         self._in_alert_zone: set[int] = set()
         self._first_refresh_done = False
+        self._abnormal_seen: dict[tuple[int, VesselAlert], datetime] | None = None
 
     async def _async_update_data(self) -> AisData:
         try:
@@ -108,6 +113,7 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
         await self._refresh_metadata([loc.mmsi for loc in locations])
 
         vessels: list[Vessel] = []
+        abnormal: list[Vessel] = []
         for loc in locations:
             meta = self._metadata.get(loc.mmsi, (None, None))[0]
             distance = haversine_km(self.latitude, self.longitude, loc.latitude, loc.longitude)
@@ -120,8 +126,6 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
                 distance_km=distance,
                 bearing_deg=bearing_deg(self.latitude, self.longitude, loc.latitude, loc.longitude),
             )
-            if self.categories and vessel.category.value not in self.categories:
-                continue
             cpa = closest_point_of_approach(
                 self.latitude,
                 self.longitude,
@@ -133,12 +137,19 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
             if cpa is not None:
                 vessel.cpa_km, vessel.tcpa_min = cpa
                 vessel.approaching = vessel.tcpa_min > 0
-            vessels.append(vessel)
+            if vessel.alert:
+                abnormal.append(vessel)
+            if not self.categories or vessel.category.value in self.categories:
+                vessels.append(vessel)
 
         vessels.sort(key=lambda v: v.distance_km)
         alert = [v for v in vessels if v.distance_km <= self.alert_radius_km]
         self._fire_zone_events(alert, vessels)
-        return AisData(vessels=vessels, alert_zone=alert, updated=datetime.now(UTC))
+        abnormal.sort(key=lambda v: v.distance_km)
+        self._fire_abnormal_events(abnormal)
+        return AisData(
+            vessels=vessels, alert_zone=alert, abnormal=abnormal, updated=datetime.now(UTC)
+        )
 
     async def _refresh_metadata(self, mmsis: list[int]) -> None:
         """Fetch metadata for vessels whose cache entry is missing or expired."""
@@ -158,6 +169,29 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
         cutoff = now - timedelta(days=1)
         for mmsi in [m for m, (_, ts) in self._metadata.items() if ts < cutoff]:
             self._metadata.pop(mmsi, None)
+
+    def _fire_abnormal_events(self, abnormal: list[Vessel]) -> None:
+        """Fire an event when a vessel starts to report trouble."""
+        now = datetime.now(UTC)
+        first = self._abnormal_seen is None  # no events for what is found at startup
+        seen = {
+            key: ts
+            for key, ts in (self._abnormal_seen or {}).items()
+            if now - ts < ABNORMAL_STATUS_MEMORY
+        }
+        for vessel in abnormal:
+            key = (vessel.mmsi, vessel.alert)
+            if not first and key not in seen:
+                self.hass.bus.async_fire(
+                    EVENT_VESSEL_ABNORMAL_STATUS,
+                    {
+                        "config_entry_id": self.config_entry.entry_id,
+                        "location": self.location_name,
+                        **vessel.as_dict(),
+                    },
+                )
+            seen[key] = now
+        self._abnormal_seen = seen
 
     def _fire_zone_events(self, alert: list[Vessel], all_vessels: list[Vessel]) -> None:
         """Fire events when vessels enter or leave the alert zone."""

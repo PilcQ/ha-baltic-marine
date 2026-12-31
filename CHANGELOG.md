@@ -2,6 +2,18 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.8.0
+
+### ⚠️ Accidents and disruptions at sea
+- New binary sensor **Vessel in abnormal state**: on when a vessel within the search radius reports over AIS that it is aground or not under command, or when an emergency transmitter (man overboard, AIS-SART, EPIRB) is active. This is the vessel's own report, not proof of an accident.
+- New sensor **Navigational warnings**: the Finnish warnings in force near your location (Traficom), with texts in English and Finnish. Warnings about accidents are marked as incidents. The radius is 50 km by default and can be changed under **Configure**.
+- New events `baltic_marine_vessel_abnormal_status` and `baltic_marine_navigational_warning`, and a blueprint **Trouble at sea** that sends them to your phone.
+
+### 🗺️ Cards
+- Vessel map card: a red ring around a vessel in trouble, and the navigational warnings as triangles, lines and areas. Tap one to read it.
+- Vessel map card: new full-screen button.
+- Marine Hub card: vessels in trouble at the top, and the most important navigational warnings. Hide them with `show_warnings: false`.
+
 ## 1.7.7
 
 ### 🗺️ Vessel map card

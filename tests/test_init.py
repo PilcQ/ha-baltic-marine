@@ -112,6 +112,8 @@ async def test_diagnostics_redacts_location(hass: HomeAssistant, config_entry, m
     assert diag["entry"]["data"]["name"] == "**REDACTED**"
     assert diag["vessel_count"] == 2
     assert [v["mmsi"] for v in diag["sample"]] == sorted(v["mmsi"] for v in diag["sample"])
+    # The warnings are public too: only how many there are in all
+    assert diag["warnings"] == {"last_update_success": True, "total": 4}
     # AIS positions are public, so nothing measured from the home may be left
     assert len(diag["sample"]) == 2
     for vessel in diag["sample"]:
@@ -130,6 +132,7 @@ async def test_diagnostics_redacts_location(hass: HomeAssistant, config_entry, m
             "course",
             "heading",
             "nav_status",
+            "alert",
             "last_seen",
         }
 

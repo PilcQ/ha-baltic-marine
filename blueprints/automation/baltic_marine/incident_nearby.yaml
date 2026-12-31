@@ -1,0 +1,129 @@
+blueprint:
+  name: Baltic Marine – onnettomuus tai häiriö merellä / trouble at sea
+  description: >-
+    Lähettää puhelimeen ilmoituksen, kun lähialueen alus ilmoittaa AIS-tiedoissaan olevansa
+    karilla tai ohjailukyvytön, kun hätälähetin aktivoituu tai kun alueelle annetaan uusi
+    merivaroitus. AIS-tila on aluksen oma ilmoitus eikä varmista onnettomuutta. Älä käytä
+    tätä hätätilanteiden seurantaan tai navigointiin.
+
+
+    Sends a phone notification when a vessel nearby reports over AIS that it is aground or not
+    under command, when an emergency transmitter is activated, or when a new navigational
+    warning is issued for the area. An AIS status is the vessel's own report and does not
+    confirm an accident. Not for emergency monitoring or navigation.
+  domain: automation
+  author: PilcQ
+  source_url: https://github.com/PilcQ/ha-baltic-marine/blob/main/blueprints/automation/baltic_marine/incident_nearby.yaml
+  homeassistant:
+    min_version: "2024.12.0"
+  input:
+    notify_device:
+      name: Puhelin / Phone
+      description: Laite, jossa on Home Assistant -sovellus. / The device with the Home Assistant app.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    locations:
+      name: Paikat / Locations
+      description: Tyhjä = kaikki paikat. / Empty = all locations.
+      default: []
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: baltic_marine
+    alerts:
+      name: Alusten tilat / Vessel states
+      description: Mistä tiloista ilmoitetaan. / Which states to notify about.
+      default:
+        - aground
+        - not_under_command
+        - man_overboard
+        - distress_beacon
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Karilla / Aground
+              value: aground
+            - label: Ohjailukyvytön / Not under command
+              value: not_under_command
+            - label: Mies yli laidan / Man overboard
+              value: man_overboard
+            - label: Hätälähetin / Distress transmitter
+              value: distress_beacon
+    warnings:
+      name: Merivaroitukset / Navigational warnings
+      description: >-
+        Onnettomuuksiin kuuluvat esimerkiksi meripelastus, karilleajo, hylky, öljyvahinko ja
+        ajelehtiva esine. / Incidents are for example search and rescue, a grounding, a wreck,
+        an oil spill or a drifting object.
+      default: incidents
+      selector:
+        select:
+          options:
+            - label: Vain onnettomuudet / Incidents only
+              value: incidents
+            - label: Kaikki / All
+              value: all
+            - label: Ei mitään / None
+              value: none
+    language:
+      name: Ilmoituksen kieli / Notification language
+      default: en
+      selector:
+        select:
+          options:
+            - label: Suomi
+              value: fi
+            - label: English
+              value: en
+
+mode: queued
+max: 20
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    event_type: baltic_marine_vessel_abnormal_status
+  - trigger: event
+    event_type: baltic_marine_navigational_warning
+
+variables:
+  locations: !input locations
+  alerts: !input alerts
+  warnings: !input warnings
+  language: !input language
+  # Laitteen tunniste on integraatiomerkinnän tunnus, sama kuin tapahtumassa.
+  entry_ids: >-
+    {{ locations | map('device_attr', 'identifiers') | select | map('list') | map('first') | map('last') | list }}
+  event: "{{ trigger.event.data }}"
+  is_vessel: "{{ trigger.event.event_type == 'baltic_marine_vessel_abnormal_status' }}"
+  states: >-
+    {{ {'aground': 'AIS-tila: karilla', 'not_under_command': 'AIS-tila: ohjailukyvytön',
+        'man_overboard': 'AIS: mies yli laidan -signaali', 'distress_beacon': 'AIS: hätäsignaali'}
+       if language == 'fi' else
+       {'aground': 'AIS status: aground', 'not_under_command': 'AIS status: not under command',
+        'man_overboard': 'AIS: man overboard signal', 'distress_beacon': 'AIS: distress signal'} }}
+
+conditions:
+  - condition: template
+    value_template: "{{ not locations or event.config_entry_id in entry_ids }}"
+  - condition: template
+    value_template: >-
+      {{ event.alert in alerts if is_vessel
+         else warnings == 'all' or (warnings == 'incidents' and event.incident) }}
+
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: >-
+      {% if is_vessel %}⚠️ {{ event.name }}
+      {%- else %}⚠️ {{ 'Merivaroitus' if language == 'fi' else 'Navigational warning' }}{% endif %}
+    message: >-
+      {% if is_vessel %}{{ states[event.alert] }}. {{ event.location }}: {{ event.distance_km }} km
+      {%- else %}{{ event.location }}: {{ event.distance_km }} km. {{ (event.text_fi if language == 'fi' else event.text) or event.text or event.text_fi or event.type }}{% endif %}
+    data:
+      tag: "baltic-marine-{{ event.mmsi if is_vessel else event.id }}"

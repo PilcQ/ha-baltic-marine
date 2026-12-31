@@ -24,7 +24,10 @@ async def async_setup_entry(
 ) -> None:
     """Set up binary sensors."""
     data = entry.runtime_data
-    entities: list[BinarySensorEntity] = [VesselInAlertZoneBinarySensor(data.ais)]
+    entities: list[BinarySensorEntity] = [
+        VesselInAlertZoneBinarySensor(data.ais),
+        VesselAbnormalStatusBinarySensor(data.ais),
+    ]
     if data.weather.pier_height_cm is not None:
         entities.append(PierFloodRiskBinarySensor(data.weather))
     async_add_entities(entities)
@@ -49,6 +52,26 @@ class VesselInAlertZoneBinarySensor(BalticMarineEntity[AisCoordinator], BinarySe
             "alert_radius_km": self.coordinator.alert_radius_km,
             "vessels": [v.as_dict() for v in self.coordinator.data.alert_zone],
         }
+
+
+class VesselAbnormalStatusBinarySensor(BalticMarineEntity[AisCoordinator], BinarySensorEntity):
+    """On when a vessel in range reports trouble over AIS."""
+
+    _attr_icon = "mdi:ferry-alert"
+
+    def __init__(self, coordinator: AisCoordinator) -> None:
+        """Initialise."""
+        super().__init__(coordinator, "vessel_abnormal_status")
+
+    @property
+    def is_on(self) -> bool:
+        """Return true if a vessel is aground, not under command or sends a distress signal."""
+        return bool(self.coordinator.data.abnormal)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Vessels with an abnormal status."""
+        return {"vessels": [v.as_dict() for v in self.coordinator.data.abnormal]}
 
 
 class PierFloodRiskBinarySensor(BalticMarineEntity[MarineWeatherCoordinator], BinarySensorEntity):

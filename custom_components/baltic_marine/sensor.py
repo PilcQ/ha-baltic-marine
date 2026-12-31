@@ -18,7 +18,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .api.syke import AlgaeLevel
-from .const import ATTRIBUTION_FMI, ATTRIBUTION_SYKE, MAX_VESSELS_IN_ATTRIBUTES
+from .const import (
+    ATTRIBUTION_FMI,
+    ATTRIBUTION_SYKE,
+    ATTRIBUTION_TRAFICOM,
+    MAX_VESSELS_IN_ATTRIBUTES,
+    MAX_WARNINGS_IN_ATTRIBUTES,
+)
 from .coordinator import AisCoordinator, AisData
 from .data import BalticMarineConfigEntry
 from .entity import BalticMarineEntity
@@ -27,6 +33,7 @@ from .marine import BoatingCondition
 from .markers import marker_url, vessel_direction
 from .models import Vessel
 from .syke_coordinator import NO_OBSERVATIONS, SykeCoordinator, SykeData
+from .warnings_coordinator import WarningsCoordinator
 from .weather_coordinator import MarineWeather, MarineWeatherCoordinator
 
 PARALLEL_UPDATES = 0
@@ -161,6 +168,7 @@ async def async_setup_entry(
         if not desc.requires_pier or data.weather.pier_height_cm is not None
     )
     entities.extend(SykeSensor(data.syke, desc) for desc in SYKE_SENSORS)
+    entities.append(NavigationalWarningsSensor(data.warnings))
     async_add_entities(entities)
 
 
@@ -514,3 +522,40 @@ class SykeSensor(BalticMarineEntity[SykeCoordinator], SensorEntity):
         if self.entity_description.attrs_fn is None or self.coordinator.data is None:
             return None
         return self.entity_description.attrs_fn(self.coordinator, self.coordinator.data)
+
+
+class NavigationalWarningsSensor(BalticMarineEntity[WarningsCoordinator], SensorEntity):
+    """Number of navigational warnings in force near the location."""
+
+    _attr_attribution = ATTRIBUTION_TRAFICOM
+    _attr_icon = "mdi:alert-octagram-outline"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = "warnings"
+    # Texts and shapes are long and are not needed in the history
+    _unrecorded_attributes = frozenset({"warnings", "without_position"})
+
+    def __init__(self, coordinator: WarningsCoordinator) -> None:
+        """Initialise."""
+        super().__init__(coordinator, "navigational_warnings")
+
+    @property
+    def native_value(self) -> int:
+        """Warnings within the warning radius."""
+        return len(self.coordinator.data.nearby)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """The warnings, nearest first."""
+        data = self.coordinator.data
+        return {
+            "radius_km": self.coordinator.radius_km,
+            "incidents": sum(n.warning.incident for n in data.nearby),
+            "warnings": [
+                {**n.as_dict(), "shapes": n.shapes()}
+                for n in data.nearby[:MAX_WARNINGS_IN_ATTRIBUTES]
+            ],
+            "without_position": [
+                {"number": w.number, "text": w.text_en, "text_fi": w.text_fi}
+                for w in data.without_position[:MAX_WARNINGS_IN_ATTRIBUTES]
+            ],
+        }

@@ -37,6 +37,7 @@
 | 🚢 | **Which ship is passing right now?** | Name, type, speed, destination and minutes until it passes your pier |
 | ⛵ | **Is it safe to go out on the water?** | *Good / Windy / Warning* from wind, gusts and waves, now and for the next hours |
 | 🏝️ | **Will the water reach the pier?** | Water level now and forecast compared with your own pier height |
+| ⚠️ | **Has something happened at sea?** | Vessels that report being aground or not under command, distress transmitters, and the navigational warnings in force |
 | 🦠 | **Can I swim?** | Cyanobacteria (blue-green algae) reports nearby and the water temperature |
 
 ## 📍 Coverage
@@ -62,6 +63,7 @@ Setup checks that your location is inside this area. Other Baltic countries are 
 - [Installation](#-installation)
 - [Configuration](#-configuration)
 - [Entities](#-entities)
+- [Accidents and disruptions](#️-accidents-and-disruptions)
 - [Marine Hub card](#-marine-hub-card)
 - [Vessels on the map](#-vessels-on-the-map)
 - [Vessel map card](#️-vessel-map-card)
@@ -107,6 +109,7 @@ More options under **Configure**:
 | Ship types | all (filter e.g. passenger, cargo, tanker, tug, pleasure craft) |
 | Pier flood warning margin | 10 cm |
 | Cyanobacteria search radius | 20 km |
+| Navigational warning radius | 50 km |
 | Boating condition look-ahead | 6 h |
 | Boating condition thresholds | see below |
 
@@ -202,6 +205,39 @@ attributes tell which one is used.
 Cyanobacteria are monitored from June to September, so out of season the sensor shows
 *no recent observations*.
 
+## ⚠️ Accidents and disruptions
+
+| Entity | Description |
+| --- | --- |
+| `binary_sensor.<name>_vessel_in_abnormal_state` | On when a vessel within the search radius reports trouble over AIS. The `vessels` attribute lists them, and `alert` tells what they report. |
+| `sensor.<name>_navigational_warnings` | Number of Finnish navigational warnings in force within the warning radius (default 50 km). The `warnings` attribute has their texts in English and Finnish, distance and position, and `incidents` counts those about an accident. |
+
+| `alert` | Comes from |
+| --- | --- |
+| `aground` | AIS status *aground*, when the vessel is not moving |
+| `not_under_command` | AIS status *not under command*: the vessel can't manoeuvre, for example because of an engine fault |
+| `man_overboard`, `distress_beacon` | An active AIS emergency transmitter (man overboard device, AIS-SART or EPIRB). Transmitters under test are ignored. |
+
+<p align="center"><img src="docs/incidents.png" alt="A vessel aground with a red ring and navigational warnings on both cards" width="462"><br><sub>Example data: these vessels and the rescue operation are made up. Map data © OpenStreetMap contributors, sea marks © OpenSeaMap</sub></p>
+
+- An AIS status is **the vessel's own report, not proof of an accident**. Crews sometimes set it by
+  mistake or forget it on.
+- *Restricted manoeuvrability* does not count as trouble, because cable ferries, dredgers and buoy
+  tenders use it every day.
+- A warning counts as an incident (`incident: true`) when it is about for example search and rescue, a
+  grounding, a wreck, an oil spill or a drifting object. This is worked out from the warning's type and
+  its English text, so read the warning itself.
+- Vessels in trouble are shown whatever ship types you have chosen in the options.
+- The warnings are read every 15 minutes, and they cover Finnish waters only.
+
+**Events** for automations: `baltic_marine_vessel_abnormal_status` and
+`baltic_marine_navigational_warning`. Trouble and warnings that are already there when Home Assistant
+starts do not fire events.
+
+> [!WARNING]
+> Not for emergency monitoring. AIS reception has gaps and small boats often have no transmitter. In an
+> emergency at sea in Finland, call the maritime rescue number **0294 1000** or use VHF channel 16.
+
 ## 🧩 Marine Hub card
 
 The integration ships its own dashboard card and loads it automatically: there is nothing extra
@@ -215,6 +251,7 @@ show_weather: true
 show_sea_level: true
 show_algae: true
 show_vessels: true
+show_warnings: true           # vessels in trouble and navigational warnings
 ```
 
 The card shows the boating condition (now and ahead), wind, waves and water temperature, the
@@ -279,6 +316,9 @@ type: custom:baltic-marine-map-card
 - Moving vessels leave a **wake** that shows where they have come from since the dashboard was opened.
 - Tap a vessel to see its speed, course, destination, ETA, distance and length. **Details** opens
   the vessel's map entity.
+- A vessel in trouble has a **red ring** and a red name. **Navigational warnings** are drawn as triangles,
+  lines and areas, incidents in red. Tap one to read it.
+- The **full-screen button** opens the map over the whole screen.
 - **Sea marks** from OpenSeaMap (buoys, lights, fairways) are drawn on top of the map.
 - On a phone one finger moves the map and two fingers zoom it. With `touch_pan: two_fingers` two
   fingers move the map and one finger scrolls the dashboard.
@@ -299,6 +339,7 @@ type: custom:baltic-marine-map-card
 | `labels` | `true` | Vessel names beside the markers |
 | `trails` | `true` | Wakes of moving vessels |
 | `show_radius` | `true` | Search and alert radius circles |
+| `warnings` | `true` | Navigational warnings in force |
 
 The card shows all vessels when **Show vessels on the map** is on (the default). With it off, it
 shows the 25 nearest from the *Vessels in range* sensor. The background map is loaded from
@@ -313,6 +354,7 @@ Each example is also a **blueprint**: press the import button, choose **Create a
 |---|---|---|
 | [Vessel nearby](blueprints/automation/baltic_marine/vessel_nearby.yaml) | Notifies when a vessel enters the alert zone. Limit it by location, vessel name or ship type. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fvessel_nearby.yaml) |
 | [Water close to the pier](blueprints/automation/baltic_marine/pier_water_level.yaml) | Notifies when the water is, or is forecast to come within 24 h, close to the pier deck. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fpier_water_level.yaml) |
+| [Trouble at sea](blueprints/automation/baltic_marine/incident_nearby.yaml) | Notifies when a vessel nearby reports being aground or not under command, when a distress transmitter is active, or when a new navigational warning is about an accident. | [![Import the blueprint into Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FPilcQ%2Fha-baltic-marine%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbaltic_marine%2Fincident_nearby.yaml) |
 
 Nothing is sent for changes that happen while Home Assistant is off. If you prefer to write your own, start from these:
 
@@ -370,12 +412,30 @@ automation:
             pier clearance now {{ states('sensor.cottage_pier_clearance') }} cm.
 ```
 
+### Vessel aground or adrift nearby
+
+```yaml
+automation:
+  - alias: "Vessel in trouble"
+    triggers:
+      - trigger: event
+        event_type: baltic_marine_vessel_abnormal_status
+    actions:
+      - action: notify.mobile_app_phone
+        data:
+          title: "⚠️ {{ trigger.event.data.name }}"
+          message: >
+            AIS status {{ trigger.event.data.alert | replace('_', ' ') }},
+            {{ trigger.event.data.distance_km }} km from {{ trigger.event.data.location }}
+```
+
 ## 🔗 Data sources
 
 | Source | Data | Licence |
 | --- | --- | --- |
 | [Fintraffic Digitraffic Marine](https://www.digitraffic.fi/en/marine-traffic/) | AIS vessel positions and metadata | CC 4.0 BY |
 | [Finnish Environment Institute SYKE](https://www.syke.fi/en-US/Open_information/Open_web_services/Environmental_data_API) | Cyanobacteria observations (vesi.fi / Järviwiki), surface water temperature, lake water levels | CC BY 4.0 |
+| [Traficom](https://www.traficom.fi/fi/uutiset/merivaroitukset-saatavilla-traficomin-paikkatietopalvelusta-1312026-alkaen) | Finnish navigational warnings in force | CC BY 4.0 |
 | [SMHI open data](https://opendata.smhi.se/apidocs/ocobs/) | Swedish coastal stations: sea level (vs. mean water), water temperature, wave height | CC BY 4.0 |
 | [Estonian Environment Agency (Ilmateenistus)](https://www.ilmateenistus.ee/ilma_andmed/xml/observations.php) | Estonian coastal stations: sea level (vs. EH2000), water temperature | Open data, attribution: Keskkonnaagentuur |
 | [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) | Sea level (mareographs and forecast), wave buoys, WAM wave forecast, Harmonie wind forecast, water temperature | CC BY 4.0 |
@@ -386,7 +446,7 @@ AIS coverage comes from Fintraffic's Finnish receiver network: the Gulf of Finla
 Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Proper.
 
 > [!IMPORTANT]
-> This integration is not affiliated with Fintraffic, FMI, SYKE, SMHI or the Estonian Environment Agency, and it is **not a navigation
+> This integration is not affiliated with Fintraffic, Traficom, FMI, SYKE, SMHI or the Estonian Environment Agency, and it is **not a navigation
 > aid**. Always check the official [FMI marine forecast and warnings](https://en.ilmatieteenlaitos.fi/marine-weather-online)
 > before heading out.
 
@@ -423,6 +483,7 @@ could be used to work out your location, are removed from the file.
 - [x] 1.3: Vessels on the Home Assistant map
 - [x] 1.4: Lake water levels (SYKE) for lake locations
 - [x] 1.7: Vessel map card with sea marks and wakes
+- [x] 1.8: Vessels in trouble and navigational warnings
 - [ ] Next: the rest of the Baltic (Sweden south, Estonia west coast, Latvia, Germany, Denmark, Poland)
 
 <details>

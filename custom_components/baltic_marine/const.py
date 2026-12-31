@@ -31,6 +31,7 @@ CONF_WIND_WARNING: Final = "wind_warning"
 CONF_GUST_WARNING: Final = "gust_warning"
 CONF_WAVE_WINDY: Final = "wave_windy"
 CONF_WAVE_WARNING: Final = "wave_warning"
+CONF_WARNING_RADIUS: Final = "warning_radius"
 
 # Defaults
 DEFAULT_RADIUS_KM: Final = 10.0
@@ -56,6 +57,8 @@ DEFAULT_ALGAE_DAYS: Final = 7
 MAX_SYKE_TEMPERATURE_KM: Final = 30.0
 
 MIN_SCAN_INTERVAL_S: Final = 30
+DEFAULT_WARNING_RADIUS_KM: Final = 50.0
+WARNINGS_SCAN_INTERVAL: Final = 15  # minutes
 WEATHER_SCAN_INTERVAL: Final = timedelta(minutes=15)
 # Use a wave buoy observation for the boating condition only if it is this close
 MAX_BUOY_DISTANCE_KM: Final = 60.0
@@ -76,14 +79,24 @@ METADATA_CONCURRENCY: Final = 4
 # Events fired on the HA event bus
 EVENT_VESSEL_ENTERED_ALERT_ZONE: Final = f"{DOMAIN}_vessel_entered_alert_zone"
 EVENT_VESSEL_LEFT_ALERT_ZONE: Final = f"{DOMAIN}_vessel_left_alert_zone"
+EVENT_VESSEL_ABNORMAL_STATUS: Final = f"{DOMAIN}_vessel_abnormal_status"
+EVENT_NAVIGATIONAL_WARNING: Final = f"{DOMAIN}_navigational_warning"
+
+# The same vessel and status fire a new event only after this long without the status,
+# so a gap in the reception does not notify again
+ABNORMAL_STATUS_MEMORY: Final = timedelta(hours=6)
 
 # Max vessels listed in the "vessels in range" sensor attributes (recorder friendliness)
 MAX_VESSELS_IN_ATTRIBUTES: Final = 25
+MAX_WARNINGS_IN_ATTRIBUTES: Final = 25
 
 ATTRIBUTION: Final = "Vessel data: Fintraffic / digitraffic.fi, licence CC 4.0 BY"
 ATTRIBUTION_FMI: Final = (
     "Weather and sea data: Finnish Meteorological Institute (CC BY 4.0), "
     "SMHI (CC BY 4.0), Estonian Environment Agency"
+)
+ATTRIBUTION_TRAFICOM: Final = (
+    "Navigational warnings: Finnish Transport and Communications Agency Traficom, CC BY 4.0"
 )
 ATTRIBUTION_SYKE: Final = "Water data: Finnish Environment Institute SYKE, CC BY 4.0"
 
