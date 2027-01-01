@@ -14,7 +14,7 @@
 
 [![Validate](https://github.com/PilcQ/ha-baltic-marine/actions/workflows/validate.yml/badge.svg)](https://github.com/PilcQ/ha-baltic-marine/actions/workflows/validate.yml)
 [![Tests](https://github.com/PilcQ/ha-baltic-marine/actions/workflows/tests.yml/badge.svg)](https://github.com/PilcQ/ha-baltic-marine/actions/workflows/tests.yml)
-[![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=PilcQ&repository=ha-baltic-marine&category=integration)
 [![GitHub release](https://img.shields.io/github/v/release/PilcQ/ha-baltic-marine)](https://github.com/PilcQ/ha-baltic-marine/releases)
 [![License](https://img.shields.io/github/license/PilcQ/ha-baltic-marine)](LICENSE)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.10%2B-41BDF5?logo=home-assistant)](https://www.home-assistant.io/)
@@ -76,9 +76,12 @@ Setup checks that your location is inside this area. Other Baltic countries are 
 
 ### Marketplace (recommended)
 
-1. Open **Settings → Marketplace** in Home Assistant.
-2. Add `https://github.com/PilcQ/ha-baltic-marine` as a custom repository (category: **Integration**).
-3. Install **Baltic Marine** and restart Home Assistant.
+[![Open in the Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=PilcQ&repository=ha-baltic-marine&category=integration)
+
+1. Open **Settings → Marketplace** in Home Assistant and search for **Baltic Marine**, or open the integration directly with the button above.
+2. Install **Baltic Marine** and restart Home Assistant.
+
+**If the search does not find it**, add it as a custom repository: **Settings → Marketplace → ⋮ → Custom repositories**, address `https://github.com/PilcQ/ha-baltic-marine`, type **Integration**. Then install it the same way.
 
 ### Manual
 

@@ -2,6 +2,11 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.10.1
+
+- Baltic Marine can be found by searching the Home Assistant Marketplace. The installation steps lead with that, and adding a custom repository is the fallback.
+- The integration itself works as before.
+
 ## 1.10.0
 
 ### 🗺️ Vessel map card

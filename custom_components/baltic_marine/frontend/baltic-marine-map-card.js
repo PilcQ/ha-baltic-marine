@@ -21,7 +21,7 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.10.0";
+const MAP_VERSION = "1.10.1";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
