@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 import logging
@@ -11,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .api.fmi import (
     P_AIR_TEMP,
@@ -27,7 +28,6 @@ from .api.fmi import (
     P_WIND_GUST,
     P_WIND_SPEED,
     FmiClient,
-    FmiError,
     Series,
     nearest,
 )
@@ -35,10 +35,10 @@ from .api.ilmateenistus import (
     DATUM_EH2000,
     P_SEA_LEVEL_EH2000_MM,
     IlmateenistusClient,
-    IlmateenistusError,
 )
-from .api.smhi import SmhiClient, SmhiError
-from .api.syke import LakeLevel, SykeClient, SykeError
+from .api.smhi import SmhiClient
+from .api.syke import LakeLevel, SykeClient
+from .base_coordinator import SlowPollCoordinator
 from .const import (
     AUTO_LAKE_STATION_KM,
     COASTAL_FORECAST_KM,
@@ -56,6 +56,8 @@ from .const import (
     DEFAULT_FORECAST_HOURS,
     DEFAULT_PIER_MARGIN_CM,
     DOMAIN,
+    EXTRA_SOURCE_KEEP,
+    EXTRA_SOURCE_TIMEOUT,
     MAX_BUOY_DISTANCE_KM,
     MAX_LAKE_STATION_KM,
     MAX_MAREOGRAPH_DISTANCE_KM,
@@ -64,6 +66,7 @@ from .const import (
     WATER_BODY_LAKE,
     WATER_BODY_SEA,
     WEATHER_SCAN_INTERVAL,
+    WEATHER_SOURCE_TIMEOUT,
 )
 from .marine import (
     BoatingCondition,
@@ -201,6 +204,14 @@ class WeatherFetcher:
         self.water_body = water_body
         # Once seen to be on the coast, a spot stays there even if its gauge drops out
         self._coastal = False
+        self._last_good: dict[str, tuple[datetime, Any]] = {}
+
+    @staticmethod
+    async def _limited(key: str, call: Awaitable[Any]) -> Any:
+        """Give each source its own time limit, so a slow one can't hold up the others."""
+        limit = EXTRA_SOURCE_TIMEOUT if key in EXTRA_SOURCES else WEATHER_SOURCE_TIMEOUT
+        async with asyncio.timeout(limit):
+            return await call
 
     async def async_fetch(self, level_only: bool = False) -> MarineWeather:
         """Fetch the latest data. ``level_only`` skips what the water level does not need."""
@@ -224,17 +235,26 @@ class WeatherFetcher:
                 MAX_LAKE_STATION_KM if self.water_body == WATER_BODY_LAKE else AUTO_LAKE_STATION_KM
             )
             calls["lake"] = self.syke.async_lake_level(lat, lon, max_km)
-        results = await asyncio.gather(*calls.values(), return_exceptions=True)
+        results = await asyncio.gather(
+            *(self._limited(key, call) for key, call in calls.items()), return_exceptions=True
+        )
+        now = datetime.now(UTC)
         data: dict[str, Any] = {}
         errors: list[str] = []
         for key, result in zip(calls, results, strict=True):
-            if isinstance(result, (FmiError, SmhiError, IlmateenistusError, SykeError)):
-                _LOGGER.debug("%s failed: %s", key, result)
+            # Whatever goes wrong with one source, the others are still good
+            if isinstance(result, Exception):
+                _LOGGER.debug("%s failed: %s", key, str(result) or type(result).__name__)
                 errors.append(key)
+                last = self._last_good.get(key)
+                if last and now - last[0] < EXTRA_SOURCE_KEEP:
+                    data[key] = last[1]
             elif isinstance(result, BaseException):
                 raise result
             else:
                 data[key] = result
+                if key in EXTRA_SOURCES:
+                    self._last_good[key] = (now, result)
         if not any(k not in EXTRA_SOURCES for k in data):
             raise UpdateFailed(
                 translation_domain=DOMAIN,
@@ -400,7 +420,7 @@ class WeatherFetcher:
                 w.sea_level_time, w.sea_level_cm = current
 
 
-class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
+class MarineWeatherCoordinator(SlowPollCoordinator[MarineWeather]):
     """Polls FMI every 15 minutes."""
 
     config_entry: BalticMarineConfigEntry
@@ -446,7 +466,7 @@ class MarineWeatherCoordinator(DataUpdateCoordinator[MarineWeather]):
             wave_warning=opts.get(CONF_WAVE_WARNING, defaults.wave_warning),
         )
 
-    async def _async_update_data(self) -> MarineWeather:
+    async def _async_fetch(self) -> MarineWeather:
         weather = await self.fetcher.async_fetch()
         self._derive(weather)
         self._update_pier_issue(weather)

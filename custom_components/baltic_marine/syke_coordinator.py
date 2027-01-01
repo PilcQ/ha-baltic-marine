@@ -3,29 +3,31 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from datetime import timedelta
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .api.syke import (
     ALGAE_ORDER,
     AlgaeLevel,
     AlgaeObservation,
     SykeClient,
-    SykeError,
     WaterTemperature,
 )
+from .base_coordinator import SlowPollCoordinator
 from .const import (
     CONF_ALGAE_RADIUS,
     DEFAULT_ALGAE_DAYS,
     DEFAULT_ALGAE_RADIUS_KM,
     DOMAIN,
     MAX_SYKE_TEMPERATURE_KM,
+    SYKE_TIMEOUT,
 )
 
 if TYPE_CHECKING:
@@ -57,7 +59,7 @@ class SykeData:
         return min(self.algae, key=lambda o: o.distance_km, default=None)
 
 
-class SykeCoordinator(DataUpdateCoordinator[SykeData]):
+class SykeCoordinator(SlowPollCoordinator[SykeData]):
     """Polls SYKE hourly."""
 
     config_entry: BalticMarineConfigEntry
@@ -80,20 +82,30 @@ class SykeCoordinator(DataUpdateCoordinator[SykeData]):
         self.algae_radius_km: float = opts.get(CONF_ALGAE_RADIUS, DEFAULT_ALGAE_RADIUS_KM)
         self.algae_days: int = DEFAULT_ALGAE_DAYS
 
-    async def _async_update_data(self) -> SykeData:
+    @staticmethod
+    async def _limited(call: Awaitable[Any]) -> Any:
+        """Limit the whole fetch: it can take many requests."""
+        async with asyncio.timeout(SYKE_TIMEOUT):
+            return await call
+
+    async def _async_fetch(self) -> SykeData:
         algae, temp = await asyncio.gather(
-            self.client.async_algae_observations(
-                self.latitude, self.longitude, self.algae_radius_km, self.algae_days
+            self._limited(
+                self.client.async_algae_observations(
+                    self.latitude, self.longitude, self.algae_radius_km, self.algae_days
+                )
             ),
-            self.client.async_water_temperature(
-                self.latitude, self.longitude, MAX_SYKE_TEMPERATURE_KM
+            self._limited(
+                self.client.async_water_temperature(
+                    self.latitude, self.longitude, MAX_SYKE_TEMPERATURE_KM
+                )
             ),
             return_exceptions=True,
         )
         data = SykeData()
         for key, result in (("algae", algae), ("water_temperature", temp)):
-            if isinstance(result, SykeError):
-                _LOGGER.debug("SYKE %s failed: %s", key, result)
+            if isinstance(result, Exception):
+                _LOGGER.debug("SYKE %s failed: %s", key, str(result) or type(result).__name__)
                 data.errors.append(key)
             elif isinstance(result, BaseException):
                 raise result

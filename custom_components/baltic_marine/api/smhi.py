@@ -29,7 +29,7 @@ from .fmi import P_SEA_LEVEL_MM, P_WATER_TEMP_MAREO, P_WAVE_HS, Series
 _LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://opendata-download-ocobs.smhi.se/api/version/1.0"
-REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=45)
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=20)
 SOURCE = "SMHI"
 # SMHI updates hourly; don't fetch more often than this
 CACHE_TTL = timedelta(minutes=50)
@@ -88,12 +88,12 @@ def parse_station_set(
 
 
 class SmhiClient:
-    """SMHI ocean observations, cached for ``CACHE_TTL``."""
+    """SMHI ocean observations, each parameter cached for ``CACHE_TTL``."""
 
     def __init__(self, session: aiohttp.ClientSession) -> None:
         """Init with a shared aiohttp session."""
         self._session = session
-        self._cache: tuple[datetime, list[Series]] | None = None
+        self._cache: dict[int, tuple[datetime, list[Series]]] = {}
 
     async def _get(self, parameter: int) -> dict[str, Any]:
         url = f"{BASE_URL}/parameter/{parameter}/station-set/all/period/latest-day/data.json"
@@ -108,19 +108,21 @@ class SmhiClient:
     async def async_observations(self) -> list[Series]:
         """Sea level, water temperature and waves from all Swedish stations."""
         now = datetime.now(UTC)
-        if self._cache and now - self._cache[0] < CACHE_TTL:
-            return self._cache[1]
-        series: list[Series] = []
-        errors = 0
-        for parameter, (param, factor) in PARAMETERS.items():
-            try:
-                data = await self._get(parameter)
-            except SmhiError as err:
-                _LOGGER.debug("SMHI parameter %s failed: %s", parameter, err)
-                errors += 1
-                continue
-            series.extend(await asyncio.to_thread(parse_station_set, data, param, factor, now))
-        if errors == len(PARAMETERS):
+        results = await asyncio.gather(*(self._parameter(p, now) for p in PARAMETERS))
+        if all(series is None for series in results):
             raise SmhiError("all SMHI requests failed")
-        self._cache = (now, series)
+        return [s for series in results for s in series or []]
+
+    async def _parameter(self, parameter: int, now: datetime) -> list[Series] | None:
+        """One parameter from the cache or the API; None if it can't be read."""
+        cached = self._cache.get(parameter)
+        if cached and now - cached[0] < CACHE_TTL:
+            return cached[1]
+        try:
+            data = await self._get(parameter)
+            series = await asyncio.to_thread(parse_station_set, data, *PARAMETERS[parameter], now)
+        except (AttributeError, SmhiError, TypeError) as err:
+            _LOGGER.debug("SMHI parameter %s failed: %s", parameter, err)
+            return cached[1] if cached and now - cached[0] < MAX_AGE else None
+        self._cache[parameter] = (now, series)
         return series

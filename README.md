@@ -491,6 +491,7 @@ Archipelago Sea, Åland, the Gulf of Bothnia and parts of the northern Baltic Pr
 | "This location is outside the supported area" | See [Coverage](#-coverage). |
 | No vessels | Widen the search radius under **Configure**, and check the ship type filter and *Ignore positions older than*. |
 | "Measure the pier again" under Repairs | The saved height can't be compared with the water level in use. Measure how many cm the deck is above the water and fill it in under **Configure**. |
+| Some entities are unavailable | One data source is not answering. The others keep working, and the missing one is tried again by itself. |
 | The card does not show up | Reload the page without the cache (Ctrl+F5), or restart the mobile app. |
 
 When you report a problem, you can attach the diagnostics: the menu (⋮) of the location →
