@@ -9,10 +9,11 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE, CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .api.traficom import NavigationalWarning, Shape, TraficomClient, TraficomError
 from .area import WatchArea
+from .base_coordinator import SlowPollCoordinator
 from .const import (
     CONF_WARNING_RADIUS,
     DEFAULT_WARNING_RADIUS_KM,
@@ -114,7 +115,7 @@ def nearby_warnings(
     return data
 
 
-class WarningsCoordinator(DataUpdateCoordinator[WarningsData]):
+class WarningsCoordinator(SlowPollCoordinator[WarningsData]):
     """Polls the warnings in force."""
 
     config_entry: BalticMarineConfigEntry
@@ -139,7 +140,7 @@ class WarningsCoordinator(DataUpdateCoordinator[WarningsData]):
         self.area = WatchArea.from_options(opts)
         self._known: set[str] | None = None
 
-    async def _async_update_data(self) -> WarningsData:
+    async def _async_fetch(self) -> WarningsData:
         try:
             warnings = await self.client.async_get_warnings()
         except TraficomError as err:

@@ -2,6 +2,17 @@
 
 Release notes are taken from this file: the section whose heading matches the version in `manifest.json`.
 
+## 1.10.2
+
+### ⏱️ A slow or broken source no longer holds up the rest
+- Vessel positions no longer wait for vessel details: names and other details get at most 10 seconds per update. When there are many vessels, the details come in one request instead of one request per vessel, which is much faster in busy waters.
+- Every weather and water source has a time limit of its own, so a slow Swedish, Estonian or SYKE service can't delay the FMI data. An answer in an unexpected form affects only that source.
+- If the vessel data is down, the weather and the water level still work, and the other way round. Before, one of them being down at startup stopped the whole integration.
+- Home Assistant's startup waits at most 15 seconds for the sources. The rest come in the background.
+- After a failure, the weather, SYKE and navigational warnings are tried again in a minute, and then less and less often, instead of after 15 to 60 minutes.
+- If the Swedish, Estonian or lake data fails for a moment, the last good values are used for up to 3 hours. The observation time still tells how old they are.
+- Vessel map card: map tiles that failed to load are tried again after a minute.
+
 ## 1.10.1
 
 - Baltic Marine can be found by searching the Home Assistant Marketplace. The installation steps lead with that, and adding a custom repository is the fallback.

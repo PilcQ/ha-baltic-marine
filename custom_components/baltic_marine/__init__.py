@@ -9,6 +9,7 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
@@ -20,7 +21,7 @@ from .api.ilmateenistus import IlmateenistusClient
 from .api.smhi import SmhiClient
 from .api.syke import SykeClient
 from .api.traficom import TraficomClient
-from .const import DOMAIN, MARKER_URL
+from .const import DOMAIN, MARKER_URL, SETUP_WAIT
 from .coordinator import AisCoordinator
 from .data import BalticMarineConfigEntry, BalticMarineData
 from .markers import DirectionMarkerView
@@ -69,14 +70,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: BalticMarineConfigEntry)
         IlmateenistusClient(session),
         syke_client,
     )
-    await ais.async_config_entry_first_refresh()
     syke = SykeCoordinator(hass, entry, syke_client)
-    await weather.async_config_entry_first_refresh()
+    warnings = WarningsCoordinator(hass, entry, TraficomClient(session))
     if weather.pier_height_cm is None:
         ir.async_delete_issue(hass, DOMAIN, pier_issue_id(entry.entry_id))
-    # These are nice-to-have: don't block setup if a source is down
-    warnings = WarningsCoordinator(hass, entry, TraficomClient(session))
-    await asyncio.gather(syke.async_refresh(), warnings.async_refresh())
+    # All at once, and no source can hold up Home Assistant's start or the other sources:
+    # a slow one goes on in the background and its entities come alive when it answers
+    first = {
+        coordinator: entry.async_create_background_task(
+            hass, coordinator.async_refresh(), f"{coordinator.name} first refresh"
+        )
+        for coordinator in (ais, weather, syke, warnings)
+    }
+    await asyncio.wait(first.values(), timeout=SETUP_WAIT)
+    if all(first[c].done() and c.data is None for c in (ais, weather)):
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="update_failed",
+            translation_placeholders={"error": "Digitraffic, FMI"},
+        )
     entry.runtime_data = BalticMarineData(ais=ais, weather=weather, syke=syke, warnings=warnings)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))

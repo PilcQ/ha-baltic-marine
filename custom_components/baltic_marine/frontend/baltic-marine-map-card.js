@@ -21,12 +21,13 @@
  * SVG layer on top.
  */
 
-const MAP_VERSION = "1.10.1";
+const MAP_VERSION = "1.10.2";
 const MAP_DOMAIN = "baltic_marine";
 const TILE = 256;
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 17;
 const TRAIL_POINTS = 40;
+const TILE_RETRY_MS = 60000;
 const MARKER_SIZE = 30;
 const LIST_COUNT = 10; // rows before "Show all"
 // The most urgent first
@@ -775,6 +776,12 @@ class BalticMarineMapCard extends HTMLElement {
           const key = `${kind}/${name}/${z}/${tx}/${ty}`;
           want.add(key);
           let img = this._tiles.get(key);
+          // A base map tile that failed is tried again later. Sea mark tiles are often
+          // missing for good, so they are not.
+          if (img?.failedAt && kind === "base" && Date.now() - img.failedAt > TILE_RETRY_MS) {
+            img.remove();
+            img = undefined;
+          }
           if (!img) {
             img = document.createElement("img");
             img.alt = "";
@@ -784,7 +791,10 @@ class BalticMarineMapCard extends HTMLElement {
             // Home Assistant sends no Referer to other sites ("same-origin"), but the
             // OpenStreetMap tile usage policy requires one: send the origin only.
             img.referrerPolicy = "strict-origin-when-cross-origin";
-            img.addEventListener("error", () => img.classList.add("missing"));
+            img.addEventListener("error", () => {
+              img.classList.add("missing");
+              img.failedAt = Date.now();
+            });
             img.src =
               kind === "base"
                 ? name.replace("{z}", z).replace("{x}", wx).replace("{y}", ty).replace("{s}", "abc"[(tx + ty) % 3])

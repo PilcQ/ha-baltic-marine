@@ -27,7 +27,11 @@ _LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://meri.digitraffic.fi/api/ais/v1"
 USER_AGENT_ID = "HomeAssistant/baltic_marine"
-REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
+# Details of vessels are nice to have: positions never wait longer than this for them
+METADATA_TIMEOUT = 10
+# From this many vessels on, one request for the whole list beats one request each
+BULK_FROM = 10
 
 
 class DigitrafficError(Exception):
@@ -88,8 +92,12 @@ class DigitrafficAisClient:
         data = await self._get("/locations", params)
         if not data:
             return []
+        if not isinstance(data, dict):
+            raise DigitrafficConnectionError("unexpected answer")
         return [
-            loc for loc in (parse_location(f) for f in data.get("features", [])) if loc is not None
+            loc
+            for loc in (parse_location(f) for f in data.get("features") or [])
+            if loc is not None
         ]
 
     async def async_get_vessel(self, mmsi: int) -> VesselMetadata | None:
@@ -102,7 +110,10 @@ class DigitrafficAisClient:
     async def async_get_vessels(
         self, mmsis: list[int], concurrency: int = 4
     ) -> dict[int, VesselMetadata | None]:
-        """Fetch metadata for several vessels with bounded concurrency."""
+        """Fetch metadata for several vessels with bounded concurrency and total time.
+
+        Vessels that failed or did not make it in time are missing from the result.
+        """
         sem = asyncio.Semaphore(concurrency)
         results: dict[int, VesselMetadata | None] = {}
 
@@ -110,11 +121,27 @@ class DigitrafficAisClient:
             async with sem:
                 try:
                     results[mmsi] = await self.async_get_vessel(mmsi)
-                except DigitrafficConnectionError as err:
-                    _LOGGER.debug("Metadata fetch failed for %s: %s", mmsi, err)
+                except Exception as err:  # noqa: BLE001 - one odd record must not stop the rest
+                    _LOGGER.debug("Metadata fetch failed for %s: %s", mmsi, type(err).__name__)
 
-        await asyncio.gather(*(_one(m) for m in mmsis))
+        try:
+            async with asyncio.timeout(METADATA_TIMEOUT):
+                if len(mmsis) >= BULK_FROM:
+                    results.update(await self._vessel_list(set(mmsis)))
+                await asyncio.gather(*(_one(m) for m in mmsis if m not in results))
+        except TimeoutError:
+            _LOGGER.debug("Metadata: %s of %s vessels in time", len(results), len(mmsis))
         return results
+
+    async def _vessel_list(self, mmsis: set[int]) -> dict[int, VesselMetadata]:
+        """Metadata from the list of all recently seen vessels; empty if it can't be read."""
+        try:
+            data = await self._get("/vessels")
+            found = [parse_metadata(v) for v in data or [] if v.get("mmsi") in mmsis]
+        except Exception as err:  # noqa: BLE001 - the vessels are then asked one by one
+            _LOGGER.debug("Vessel list failed: %s", type(err).__name__)
+            return {}
+        return {meta.mmsi: meta for meta in found if meta}
 
 
 def parse_location(feature: dict[str, Any]) -> VesselLocation | None:
@@ -122,15 +149,16 @@ def parse_location(feature: dict[str, Any]) -> VesselLocation | None:
     try:
         props = feature["properties"]
         lon, lat = feature["geometry"]["coordinates"][:2]
+        lat, lon = float(lat), float(lon)
         mmsi = int(feature.get("mmsi") or props["mmsi"])
-    except (KeyError, TypeError, ValueError):
+        ts_ms = props.get("timestampExternal")
+        timestamp = datetime.fromtimestamp(ts_ms / 1000, UTC) if ts_ms else datetime.now(UTC)
+    except (AttributeError, KeyError, OSError, OverflowError, TypeError, ValueError):
         return None
-    ts_ms = props.get("timestampExternal")
-    timestamp = datetime.fromtimestamp(ts_ms / 1000, UTC) if ts_ms else datetime.now(UTC)
     return VesselLocation(
         mmsi=mmsi,
-        latitude=float(lat),
-        longitude=float(lon),
+        latitude=lat,
+        longitude=lon,
         sog=clean_sog(props.get("sog")),
         cog=clean_cog(props.get("cog")),
         heading=clean_heading(props.get("heading")),

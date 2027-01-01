@@ -14,6 +14,11 @@ class BalticMarineEntity[C: DataUpdateCoordinator](CoordinatorEntity[C]):
     _attr_has_entity_name = True
     _attr_attribution = ATTRIBUTION
 
+    @property
+    def available(self) -> bool:
+        """Unavailable also until the source has answered for the first time."""
+        return super().available and self.coordinator.data is not None
+
     def __init__(self, coordinator: C, key: str) -> None:
         """Initialise."""
         super().__init__(coordinator)

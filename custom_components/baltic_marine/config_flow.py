@@ -475,4 +475,5 @@ class BalticMarineOptionsFlow(OptionsFlow):
         """Return what "auto" has picked, if the location is loaded."""
         if self.config_entry.state is not ConfigEntryState.LOADED:
             return None
-        return self.config_entry.runtime_data.weather.data.water_body
+        weather = self.config_entry.runtime_data.weather.data
+        return weather.water_body if weather else None

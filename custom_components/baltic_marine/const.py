@@ -77,6 +77,18 @@ MAX_WATCH_AREA_KM: Final = 300.0
 METADATA_TTL: Final = timedelta(hours=6)
 METADATA_MISS_TTL: Final = timedelta(hours=1)
 METADATA_CONCURRENCY: Final = 4
+# When no vessel details could be read, leave them alone this long
+METADATA_RETRY: Final = timedelta(minutes=5)
+
+# Seconds. Every source has a limit of its own, so that a slow one can't hold up the others.
+SETUP_WAIT: Final = 15  # setup goes on without the sources that have not answered by then
+WEATHER_SOURCE_TIMEOUT: Final = 30
+EXTRA_SOURCE_TIMEOUT: Final = 20
+SYKE_TIMEOUT: Final = 60
+# A source that is polled seldom is tried again this soon after a failure
+FIRST_RETRY: Final = timedelta(minutes=1)
+# The last good answer of a Swedish, Estonian or lake source is used this long if it fails
+EXTRA_SOURCE_KEEP: Final = timedelta(hours=3)
 
 # Events fired on the HA event bus
 EVENT_VESSEL_ENTERED_ALERT_ZONE: Final = f"{DOMAIN}_vessel_entered_alert_zone"

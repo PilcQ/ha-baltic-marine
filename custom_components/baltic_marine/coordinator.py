@@ -32,6 +32,7 @@ from .const import (
     EVENT_VESSEL_LEFT_ALERT_ZONE,
     METADATA_CONCURRENCY,
     METADATA_MISS_TTL,
+    METADATA_RETRY,
     METADATA_TTL,
 )
 from .geo import bearing_deg, closest_point_of_approach, haversine_km
@@ -98,6 +99,7 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
         self.categories: set[str] = set(opts.get(CONF_SHIP_CATEGORIES) or [])
         self.area = WatchArea.from_options(opts)
         self._metadata: dict[int, tuple[VesselMetadata | None, datetime]] = {}
+        self._metadata_retry: dict[int, datetime] = {}
         self._in_alert_zone: set[int] = set()
         self._first_refresh_done = False
         self._abnormal_seen: dict[tuple[int, VesselAlert], datetime] | None = None
@@ -179,17 +181,24 @@ class AisCoordinator(DataUpdateCoordinator[AisData]):
     async def _refresh_metadata(self, mmsis: list[int]) -> None:
         """Fetch metadata for vessels whose cache entry is missing or expired."""
         now = datetime.now(UTC)
+        self._metadata_retry = {m: t for m, t in self._metadata_retry.items() if t > now}
         stale = [
             m
             for m in mmsis
-            if m not in self._metadata
-            or now - self._metadata[m][1]
-            > (METADATA_TTL if self._metadata[m][0] else METADATA_MISS_TTL)
+            if m not in self._metadata_retry
+            and (
+                m not in self._metadata
+                or now - self._metadata[m][1]
+                > (METADATA_TTL if self._metadata[m][0] else METADATA_MISS_TTL)
+            )
         ]
         if stale:
             fetched = await self.client.async_get_vessels(stale, concurrency=METADATA_CONCURRENCY)
             for mmsi, meta in fetched.items():
                 self._metadata[mmsi] = (meta, now)
+            if not fetched:
+                # The source is down: don't spend every update waiting for it
+                self._metadata_retry.update(dict.fromkeys(stale, now + METADATA_RETRY))
         # Forget vessels not seen for a day to bound memory use
         cutoff = now - timedelta(days=1)
         for mmsi in [m for m, (_, ts) in self._metadata.items() if ts < cutoff]:

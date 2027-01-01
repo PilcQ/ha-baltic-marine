@@ -202,7 +202,8 @@ class BalticMarineSensor(BalticMarineEntity[AisCoordinator], SensorEntity):
     @property
     def entity_picture(self) -> str | None:
         """Highlighted vessel marker, so the map shows a ship instead of initials."""
-        if self.entity_description.vessel_fn is None:
+        # Home Assistant asks for the picture of an unavailable sensor too
+        if self.entity_description.vessel_fn is None or self.coordinator.data is None:
             return None
         vessel = self.entity_description.vessel_fn(self.coordinator, self.coordinator.data)
         if vessel is None:
@@ -596,11 +597,13 @@ class AreaSituationSensor(BalticMarineEntity[AisCoordinator], SensorEntity):
 
     @property
     def _vessels(self) -> list[Vessel] | None:
-        return self.coordinator.data.area_abnormal if self.coordinator.last_update_success else None
+        source = self.coordinator
+        return source.data.area_abnormal if source.last_update_success and source.data else None
 
     @property
     def _area_warnings(self) -> list[NearbyWarning] | None:
-        return self._warnings.data.area if self._warnings.last_update_success else None
+        source = self._warnings
+        return source.data.area if source.last_update_success and source.data else None
 
     @property
     def _situations(self) -> list[AreaSituation]:
